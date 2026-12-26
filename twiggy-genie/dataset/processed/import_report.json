@@ -1,0 +1,14 @@
+{
+  "restaurants": {
+    "imported": 120,
+    "skipped": 0,
+    "failed": 0,
+    "errors": []
+  },
+  "dishes": {
+    "imported": 3000,
+    "skipped": 0,
+    "failed": 0,
+    "errors": []
+  }
+}

@@ -1,0 +1,42 @@
+# Dependencies & virtualenvs
+node_modules/
+**/node_modules/
+.venv/
+**/.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Build artifacts
+.next/
+**/.next/
+*.tsbuildinfo
+
+# Databases & backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+**/backups/
+
+# Secrets & environment
+.env
+**/.env
+.env.local
+**/.env.local
+
+# Testing & logs
+.pytest_cache/
+**/.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,74 @@
+{
+  "phase": "9",
+  "date": "2026-12-26",
+  "backup": {
+    "path": "twiggy-genie/backups/twiggy_genie_backup_20261226_224606.db",
+    "tables": 13,
+    "restaurants": 120,
+    "dishes": 3000,
+    "foreign_key_errors": 0
+  },
+  "live_db_migration": {
+    "versions_applied": [
+      "001_phase2_orders_and_confirmations",
+      "002_unique_cart_constraints",
+      "003_lowercase_emails"
+    ],
+    "idempotent_rerun_applied": [],
+    "restaurants": 120,
+    "dishes": 3000,
+    "foreign_key_errors": 0,
+    "checkout_copy_check": {
+      "add_status": 200,
+      "preview_status": 200,
+      "place_status": 201,
+      "line_total_paise": 34300
+    }
+  },
+  "env_loading": {
+    "cwd_backend_groq_key_loaded": true,
+    "cwd_root_groq_key_loaded": true,
+    "groq_model": "openai/gpt-oss-120b"
+  },
+  "pytest": {
+    "passed": 52,
+    "failed": 0,
+    "warnings": 11,
+    "duration_seconds": 8.28
+  },
+  "evaluation": {
+    "mode": "deterministic_backend",
+    "total_scenarios": 32,
+    "passed": 32,
+    "failed": 0,
+    "task_success_rate": 100.0,
+    "avg_rest_calls_per_task": 1.59,
+    "avg_mcp_calls_per_task": 0.12
+  },
+  "frontend": {
+    "tsc_no_emit": "passed (0 errors)",
+    "next_build": "passed (Next.js 16.5.3 Turbopack, 11 routes)"
+  },
+  "docker": {
+    "cli_version": "28.5.1",
+    "daemon_running": false,
+    "image_build": "blocked (Docker Desktop daemon not running)",
+    "fresh_seed_check_python": {
+      "first_seed_restaurants": 120,
+      "first_seed_dishes": 3000,
+      "second_seed_skipped_restaurants": 120,
+      "second_seed_skipped_dishes": 3000
+    }
+  },
+  "concurrency_tests": {
+    "cart_adds_10_plus_50": {
+      "all_http_200": true,
+      "cart_rows": 1,
+      "cart_item_rows": 1,
+      "final_quantity": 60
+    },
+    "place_order_10_threads_same_confirmation": {
+      "from_phase8_probe_note": "1x201, 9x409, orders_created=1"
+    }
+  }
+}

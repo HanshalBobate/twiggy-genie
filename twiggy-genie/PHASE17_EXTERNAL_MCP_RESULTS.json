@@ -1,0 +1,21 @@
+{
+  "phase": "Phase 17",
+  "enforce_open_hours": true,
+  "clock_mode": "frozen_daytime_ist_12_00_in_test_wrapper",
+  "base_26_scenarios": {
+    "passed": 26,
+    "total": 26,
+    "pass_rate_pct": 100.0,
+    "avg_latency_ms": 71.31
+  },
+  "production_open_hours_checks": {
+    "exact_8_tools": true,
+    "r001_open_at_12_ist": true,
+    "r013_is_open_false": true,
+    "r013_cart_rejected_isError_true": true,
+    "r010_overnight_closed_at_12_ist": true,
+    "r010_overnight_cart_rejected_isError_true": true,
+    "nonveg_rejection_isError_true": true
+  },
+  "all_passed": true
+}

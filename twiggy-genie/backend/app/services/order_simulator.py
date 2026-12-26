@@ -7,6 +7,7 @@ LIFECYCLE_SEQUENCE = [
     "PLACED",
     "ACCEPTED",
     "PREPARING",
+    "READY_FOR_PICKUP",
     "OUT_FOR_DELIVERY",
     "DELIVERED",
 ]
@@ -14,10 +15,12 @@ LIFECYCLE_SEQUENCE = [
 VALID_TRANSITIONS: dict[str, set[str]] = {
     "PLACED": {"ACCEPTED"},
     "ACCEPTED": {"PREPARING"},
-    "PREPARING": {"OUT_FOR_DELIVERY"},
+    "PREPARING": {"READY_FOR_PICKUP", "OUT_FOR_DELIVERY"},
+    "READY_FOR_PICKUP": {"OUT_FOR_DELIVERY"},
     "OUT_FOR_DELIVERY": {"DELIVERED"},
     "DELIVERED": set(),
     "CANCELLED": set(),
+    "REJECTED": set(),
 }
 
 
@@ -27,10 +30,10 @@ def advance_order_status(
     target_status: str,
     note: str | None = None,
 ) -> Order:
-    if order.status == "CANCELLED":
+    if order.status in {"CANCELLED", "REJECTED"}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Cancelled orders cannot transition to another state.",
+            detail=f"{order.status} orders cannot transition to another state.",
         )
 
     allowed = VALID_TRANSITIONS.get(order.status, set())
@@ -48,10 +51,10 @@ def advance_order_status(
 
 
 def step_order_lifecycle(db: Session, order: Order, note: str | None = None) -> Order:
-    if order.status == "CANCELLED":
+    if order.status in {"CANCELLED", "REJECTED"}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Cancelled orders cannot progress.",
+            detail=f"{order.status} orders cannot progress.",
         )
     if order.status == "DELIVERED":
         raise HTTPException(

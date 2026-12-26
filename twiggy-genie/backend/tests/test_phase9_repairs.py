@@ -45,7 +45,7 @@ def test_fix1_legacy_phase1_migration_and_idempotency(tmp_path: Path) -> None:
 
     eng = create_engine(f"sqlite:///{db_file.as_posix()}")
     first = run_migrations(eng)
-    assert len(first) == 4
+    assert len(first) == 6
     second = run_migrations(eng)
     assert second == []
 

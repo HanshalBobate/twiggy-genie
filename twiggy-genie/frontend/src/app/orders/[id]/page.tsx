@@ -90,7 +90,12 @@ export default function OrderDetailPage({
           </div>
 
           <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-4">
-            <h2 className="font-semibold text-white">Status Timeline</h2>
+            <div>
+              <h2 className="font-semibold text-white">Status Timeline</h2>
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Simulated order lifecycle &amp; rider progress (not live GPS tracking).
+              </p>
+            </div>
             <div className="space-y-3">
               {data.status_history.map((h, i) => (
                 <div key={i} className="flex items-start gap-3 text-sm">

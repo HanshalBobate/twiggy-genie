@@ -13,6 +13,9 @@ from app.guardrails.validators import (
     validate_budget,
     validate_dish_for_profile,
 )
+from app.inventory.service import release_stock_atomic, reserve_stock_atomic
+from app.logistics.models import OrderIdempotencyKey
+from app.logistics.service import release_delivery_partner
 from app.models.commerce import (
     Cart,
     Order,
@@ -23,7 +26,7 @@ from app.models.commerce import (
 from app.models.restaurant import Restaurant
 from app.models.user import User
 from app.services.cart_service import calculate_cart_subtotal_paise, get_or_create_cart
-from app.services.delivery import calculate_delivery_eta
+from app.services.delivery import calculate_delivery_eta, is_within_open_hours
 
 CANCELLABLE_STATES = {"PLACED", "ACCEPTED", "PREPARING"}
 
@@ -61,6 +64,11 @@ def _validate_cart_for_checkout(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Restaurant is closed or unavailable.",
         )
+    if settings.enforce_open_hours and not is_within_open_hours(restaurant.open_hours):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Restaurant is outside opening hours ({restaurant.open_hours}, Asia/Kolkata).",
+        )
 
     for item in cart.items:
         if item.dish is None:
@@ -91,13 +99,15 @@ def preview_order(
         db, user, cart
     )
 
+    eff_lat = user_lat if user_lat is not None else (user.profile.lat if user.profile else None)
+    eff_lng = user_lng if user_lng is not None else (user.profile.lng if user.profile else None)
     max_prep = max((item.dish.prep_minutes or 15) for item in cart.items)
     eta = calculate_delivery_eta(
         prep_minutes=max_prep,
         rest_lat=restaurant.lat,
         rest_lng=restaurant.lng,
-        user_lat=user_lat,
-        user_lng=user_lng,
+        user_lat=eff_lat,
+        user_lng=eff_lng,
     )
 
     confirmation = OrderConfirmation(
@@ -127,7 +137,36 @@ def place_order(
     confirmation_code: str,
     delivery_address: str | None = None,
     confirm_high_value: bool = False,
+    idempotency_key: str | None = None,
 ) -> Order:
+    idem_hash: str | None = None
+    if idempotency_key:
+        idem_hash = hashlib.sha256(
+            json.dumps(
+                {
+                    "confirmation_code": confirmation_code,
+                    "delivery_address": delivery_address,
+                    "confirm_high_value": confirm_high_value,
+                },
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()
+        existing_idem = db.scalar(
+            select(OrderIdempotencyKey).where(
+                OrderIdempotencyKey.user_id == user.id,
+                OrderIdempotencyKey.idempotency_key == idempotency_key,
+            )
+        )
+        if existing_idem is not None:
+            if existing_idem.request_hash != idem_hash:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key already used with a different request payload.",
+                )
+            existing_order = db.get(Order, existing_idem.order_id)
+            if existing_order is not None:
+                return existing_order
+
     confirmation = db.scalar(
         select(OrderConfirmation).where(
             OrderConfirmation.confirmation_code == confirmation_code,
@@ -208,6 +247,17 @@ def place_order(
     db.add(order)
     db.flush()
 
+    # Atomic inventory reservation (when dish is tracked in dish_inventory)
+    for item in cart.items:
+        reserve_stock_atomic(
+            db,
+            restaurant_id=restaurant.id,
+            dish_id=item.dish_id,
+            quantity=item.quantity,
+            order_id=order.id,
+            auto_commit=False,
+        )
+
     for item in cart.items:
         db.add(
             OrderItem(
@@ -216,6 +266,16 @@ def place_order(
                 dish_name=item.dish.name,
                 unit_price_paise=item.dish.price_paise,
                 quantity=item.quantity,
+            )
+        )
+
+    if idempotency_key and idem_hash:
+        db.add(
+            OrderIdempotencyKey(
+                user_id=user.id,
+                idempotency_key=idempotency_key,
+                request_hash=idem_hash,
+                order_id=order.id,
             )
         )
 
@@ -270,6 +330,18 @@ def cancel_order(
     order.status = "CANCELLED"
     order.cancelled_at = now
     order.cancellation_reason = reason or "Cancelled by user"
+    if order.restaurant_id:
+        for item in order.items:
+            if item.dish_id:
+                release_stock_atomic(
+                    db,
+                    order.restaurant_id,
+                    item.dish_id,
+                    item.quantity,
+                    order.id,
+                    note=order.cancellation_reason,
+                )
+    release_delivery_partner(db, order.id)
     db.add(
         OrderStatusHistory(
             order_id=order.id,

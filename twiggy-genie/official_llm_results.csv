@@ -1,0 +1,14 @@
+id,city,diet,passed,constraint_violation,mcp_tool_calls,latency_ms,prompt_tokens,completion_tokens,total_tokens,error
+1,Bengaluru,veg,True,False,1,3212,1973,452,2425,
+2,Mumbai,jain,True,False,6,4743,7948,798,8746,
+3,Chennai,nonveg,True,False,0,2080,911,127,1038,
+4,Delhi,veg,True,False,1,3193,2257,493,2750,
+5,Pune,veg,True,False,1,19456,1898,440,2338,
+6,Bengaluru,nonveg,True,False,2,11550,2875,299,3174,
+7,Bengaluru,veg,True,False,2,29978,4496,673,5169,
+8,Mumbai,nonveg,True,False,5,17894,9942,739,10681,
+9,Delhi,jain,False,False,1,9204,914,165,1079,AI service error (likely 429)
+10,Hyderabad,veg,True,False,2,15054,2898,558,3456,
+11,Pune,veg,True,False,0,1750,894,83,977,
+12,Chennai,nonveg,True,False,0,8111,905,180,1085,
+13,Bengaluru,veg,True,False,2,9177,4300,695,4995,

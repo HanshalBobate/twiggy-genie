@@ -40,11 +40,13 @@ ALLERGEN_SYNONYMS: dict[str, str] = {
 }
 
 EXPLICIT_CONFIRM_PATTERNS = [
-    r"^\s*confirm\s*[!.]?\s*$",
-    r"^\s*yes,?\s*(please\s+)?(place|confirm)(\s+the)?\s+order\s*[!.]?\s*$",
-    r"^\s*go\s+ahead\s+(and\s+)?order\s*[!.]?\s*$",
+    r"^\s*yes\s*[!.]?\s*$",
+    r"^\s*yes,?\s+please\s*[!.]?\s*$",
+    r"^\s*confirm(\s+(the\s+)?order)?\s*[!.]?\s*$",
+    r"^\s*yes,?\s*(please\s+)?(place|confirm)(\s+(the\s+)?(?:order|it))?\s*[!.]?\s*$",
+    r"^\s*go\s+ahead(\s+(and\s+)?(?:place|order|confirm)(\s+it)?)?\s*[!.]?\s*$",
     r"^\s*place\s+(the\s+)?order\s*[!.]?\s*$",
-    r"^\s*yes,?\s*confirm\s*[!.]?\s*$",
+    r"^\s*order\s+it\s*[!.]?\s*$",
 ]
 
 HIGH_VALUE_CONFIRM_PATTERNS = [
@@ -55,14 +57,43 @@ HIGH_VALUE_CONFIRM_PATTERNS = [
 
 AMBIGUOUS_PATTERNS = [
     r"\bmaybe\b",
-    r"\blooks\s+good\b",
+    r"\blooks\s+(good|interesting|nice)\b",
     r"\bhow\s+long\b",
     r"\bcheaper\b",
     r"\balternative\b",
     r"\bnot\s+sure\b",
+    r"\bnot\s+yet\b",
     r"\bwait\b",
+    r"\bbut\b",
+    r"\bexcept\b",
+    r"\bchange\b",
+    r"\bremove\b",
+    r"\breplace\b",
+    r"\bswap\b",
+    r"\bcancel\b",
+    r"^\s*no\b",
     r"\?",
 ]
+
+_WORD_TO_NUM = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+
+
+def parse_target_quantity(text: str) -> int | None:
+    """Detect desired final quantity ('make it two', 'set quantity to 3') vs incremental ('add two')."""
+    lowered = text.strip().lower()
+    if re.search(r"\b(?:add\s+(?:another|one\s+more|\d+|one|two|three|four|five))\b", lowered):
+        return None
+    m = re.search(
+        r"\b(?:make\s+it|change\s+(?:it\s+|the\s+quantity\s+)?to|set\s+(?:quantity\s+)?to|actually,?\s*make\s+it|keep\s+it\s+at)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
+        lowered,
+    )
+    if not m:
+        return None
+    raw = m.group(1)
+    return int(raw) if raw.isdigit() else _WORD_TO_NUM.get(raw)
 
 
 def normalize_allergen(name: str) -> str:

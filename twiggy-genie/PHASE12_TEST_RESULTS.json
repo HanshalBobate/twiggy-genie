@@ -1,0 +1,29 @@
+{
+  "phase": "12",
+  "date": "2026-12-27",
+  "migration": {
+    "version": "005_phase12_inventory_logistics_idempotency",
+    "restaurants": 120,
+    "dishes": 3000,
+    "foreign_key_errors": 0
+  },
+  "concurrency": {
+    "last_item_reservation_10_threads": {
+      "succeeded": 1,
+      "rejected_409": 9,
+      "final_available": 0,
+      "final_reserved": 1
+    }
+  },
+  "frontend": {
+    "tsc_no_emit": "passed (0 errors)",
+    "next_build": "passed (13 routes including /admin/operations)"
+  },
+  "pytest": {
+    "total": 116,
+    "passed": 116,
+    "failed": 0,
+    "duration_seconds": 17.49
+  },
+  "simulated_data_notice": "Inventory and delivery partners are explicitly labeled is_simulated=True."
+}

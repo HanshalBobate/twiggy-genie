@@ -2,6 +2,9 @@ export interface UserProfile {
   diet: "veg" | "jain" | "eggetarian" | "nonveg";
   allergens: string[];
   city: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   budget_paise: number | null;
 }
 

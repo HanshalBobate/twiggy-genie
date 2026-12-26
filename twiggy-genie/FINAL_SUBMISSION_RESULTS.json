@@ -1,0 +1,46 @@
+{
+  "project": "Twiggy Genie",
+  "competition": "India AI Open Round 2",
+  "stage": "Final Submission Preparation",
+  "overall_status": "SUBMISSION_READY_WITH_DOCUMENTED_LIMITATIONS",
+  "live_db_backup": "backups/twiggy_genie_pre_submission_20261227_013632.db",
+  "live_db_integrity": {
+    "restaurants": 120,
+    "dishes": 3000,
+    "users": 0,
+    "orders": 0,
+    "ai_traces": 0,
+    "schema_migrations": 5,
+    "fk_errors": 0
+  },
+  "checks": {
+    "backend_pytest": { "status": "PASS", "passed": 120, "failed": 0, "warnings": 13, "duration_seconds": 20.56 },
+    "deterministic_eval": { "status": "PASS", "passed": 32, "total": 32, "avg_rest": 1.59, "avg_mcp": 0.12 },
+    "external_mcp_eval": { "status": "PASS", "passed": 26, "total": 26, "avg_latency_ms": 63.62 },
+    "frontend_tsc": { "status": "PASS", "exit_code": 0 },
+    "frontend_next_build": { "status": "PASS", "exit_code": 0, "routes": 13 },
+    "playwright_polished_qa": {
+      "status": "PASS",
+      "landing_375_header_height_px": 61,
+      "no_overflow_all_checks": true,
+      "simulated_copy_verified": true
+    },
+    "secret_scan": { "status": "PASS", "hits": 0 },
+    "docker_runtime": { "status": "BLOCKED", "reason": "com.docker.service is Stopped (Manual)" },
+    "video_recording": { "status": "NOT_RUN", "reason": "Storyboard prepared at VIDEO_STORYBOARD.md; video not yet recorded" }
+  },
+  "submission_package": [
+    "submission/PROJECT_OVERVIEW.md",
+    "submission/PROBLEM_AND_SOLUTION.md",
+    "submission/TECHNICAL_ARCHITECTURE.md",
+    "submission/MCP_TOOL_CATALOG.md",
+    "submission/DEMO_SCRIPT.md",
+    "submission/KNOWN_LIMITATIONS.md",
+    "submission/VIDEO_STORYBOARD.md",
+    "docs/architecture/system_architecture.mmd",
+    "docs/architecture/system_architecture.svg",
+    "DEMO_SCRIPT.md",
+    "VIDEO_STORYBOARD.md",
+    "README.md"
+  ]
+}

@@ -1,3 +1,5 @@
+from app.inventory.models import DishInventory, InventoryLedger
+from app.logistics.models import DeliveryPartner, OrderETAHistory, OrderIdempotencyKey
 from app.models.chat import ChatMessage, ChatSession
 from app.models.commerce import (
     Cart,
@@ -19,9 +21,14 @@ __all__ = [
     "CartItem",
     "ChatMessage",
     "ChatSession",
+    "DeliveryPartner",
     "Dish",
+    "DishInventory",
+    "InventoryLedger",
     "Order",
     "OrderConfirmation",
+    "OrderETAHistory",
+    "OrderIdempotencyKey",
     "OrderItem",
     "OrderStatusHistory",
     "Restaurant",

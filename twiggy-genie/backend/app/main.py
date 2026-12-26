@@ -17,6 +17,7 @@ from app.config import settings
 from app.database import init_db
 from app.mcp.auth import MCPAuthMiddleware
 from app.mcp.server import mcp_server
+from app.logistics.router import router as operations_router
 from app.observability.router import router as observability_router
 from app.recommendations.router import router as recommendations_router
 
@@ -47,6 +48,7 @@ app.include_router(cart_router)
 app.include_router(orders_router)
 app.include_router(chat_router)
 app.include_router(observability_router)
+app.include_router(operations_router)
 app.include_router(recommendations_router)
 
 _mcp_app = mcp_server.streamable_http_app(

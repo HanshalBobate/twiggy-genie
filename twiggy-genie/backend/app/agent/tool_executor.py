@@ -18,12 +18,14 @@ class MCPToolExecutor:
         bearer_token: str,
         server_url: str | None = None,
         http_client: httpx.AsyncClient | None = None,
+        trace_id: str | None = None,
     ) -> None:
         self.bearer_token = bearer_token
         self.server_url = server_url or settings.mcp_server_url
         self._external_client = http_client
         self._owned_client: httpx.AsyncClient | None = None
         self._session_id: str | None = None
+        self.trace_id: str | None = trace_id
         self.mcp_calls_count: int = 0
 
     def _headers(self) -> dict[str, str]:
@@ -34,6 +36,8 @@ class MCPToolExecutor:
         }
         if self._session_id:
             headers["Mcp-Session-Id"] = self._session_id
+        if self.trace_id:
+            headers["X-Trace-Id"] = self.trace_id
         return headers
 
     def _ensure_client(self) -> httpx.AsyncClient:

@@ -14,6 +14,20 @@ class SignupRequest(BaseModel):
     diet: DietType = "veg"
     allergens: list[str] = Field(default_factory=list)
     city: str | None = Field(default=None, max_length=100)
+    address: str | None = Field(default=None, max_length=500)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    budget: int | None = Field(default=None, ge=0)
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, max_length=255)
+    diet: DietType | None = None
+    allergens: list[str] | None = None
+    city: str | None = Field(default=None, max_length=100)
+    address: str | None = Field(default=None, max_length=500)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
     budget: int | None = Field(default=None, ge=0)
 
 
@@ -33,6 +47,9 @@ class UserProfileOut(BaseModel):
     diet: str
     allergens: list[str]
     city: str | None
+    address: str | None = None
+    lat: float | None = None
+    lng: float | None = None
     budget_paise: int | None
 
 

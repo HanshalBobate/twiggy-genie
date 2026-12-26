@@ -1,0 +1,229 @@
+{
+  "frontend_url": "http://127.0.0.1:3014",
+  "backend_url": "http://127.0.0.1:8015",
+  "journeys": {
+    "bff_proxy_blocks_eval_token": true,
+    "non_admin_blocked_observability_api": true,
+    "landing_loads": true,
+    "invalid_login_shows_error": true,
+    "protected_chat_redirects_to_login": true,
+    "login_works": true,
+    "session_persists_after_refresh": true,
+    "orders_page_loads": true,
+    "order_tracking_loads": true,
+    "profile_page_loads": true,
+    "logout_works": true,
+    "admin_observability_loads": false,
+    "admin_operations_loads": true
+  },
+  "viewports": [
+    {
+      "label": "landing",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 375,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 425,
+      "scrollWidth": 425,
+      "innerWidth": 425,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "landing",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 375,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 425,
+      "scrollWidth": 425,
+      "innerWidth": 425,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "chat",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "overflow": false
+    },
+    {
+      "label": "orders",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "orders",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "orders",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "tracking",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "tracking",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "tracking",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "profile",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "profile",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "profile",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "login",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "login",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "login",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    },
+    {
+      "label": "signup",
+      "viewport": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "label": "signup",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "label": "signup",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false
+    }
+  ],
+  "console_errors": [],
+  "defects": [],
+  "total_viewport_checks": 29,
+  "overflow_failures": 0,
+  "passed": false
+}

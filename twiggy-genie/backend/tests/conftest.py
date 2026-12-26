@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import Base, get_db
 from app.main import app
+from app.services.delivery import set_clock_for_tests
+
+
+@pytest.fixture(autouse=True)
+def _daytime_ist_clock():
+    # Test-only clock injection: 06:30 UTC = 12:00 IST so 10:00-23:00 restaurants exercise
+    # the real enabled open-hours check deterministically regardless of when pytest runs.
+    set_clock_for_tests(lambda: datetime(2026, 12, 27, 6, 30, tzinfo=timezone.utc))
+    yield
+    set_clock_for_tests(None)
 
 
 @pytest.fixture()

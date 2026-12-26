@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -67,6 +67,7 @@ def preview_user_order(
 @router.post("/place", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
 def place_user_order(
     payload: OrderPlaceRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Order:
@@ -76,6 +77,7 @@ def place_user_order(
         confirmation_code=payload.confirmation_id,
         delivery_address=payload.delivery_address,
         confirm_high_value=payload.confirm_high_value,
+        idempotency_key=idempotency_key,
     )
 
 

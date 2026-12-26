@@ -4,23 +4,23 @@ import { ArrowRight, ShieldCheck, Sparkles, UtensilsCrossed } from "lucide-react
 export default function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0c10] text-zinc-100">
-      <header className="border-b border-white/10 px-4 sm:px-8 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400">
-            <Sparkles className="h-5 w-5" />
+      <header className="border-b border-white/10 px-3 sm:px-8 py-3.5 sm:py-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
+            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <span className="font-semibold text-lg tracking-tight">Twiggy Genie</span>
+          <span className="font-semibold text-base sm:text-lg tracking-tight whitespace-nowrap">Twiggy Genie</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <Link
             href="/login"
-            className="px-4 py-2 text-sm font-medium text-zinc-300 hover:text-white transition-colors"
+            className="px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
           >
             Log in
           </Link>
           <Link
             href="/signup"
-            className="px-4 py-2 text-sm font-medium rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors"
+            className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors whitespace-nowrap"
           >
             Get started
           </Link>
@@ -64,7 +64,7 @@ export default function LandingPage() {
             <UtensilsCrossed className="h-5 w-5 text-orange-400 mb-3" />
             <h2 className="font-semibold text-white mb-1">120+ Restaurants</h2>
             <p className="text-sm text-zinc-400">
-              Curated menus across 6 cities with real-time availability and delivery estimates.
+              Curated menus across 6 cities with simulated inventory and estimated delivery times.
             </p>
           </div>
           <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10">
@@ -82,6 +82,10 @@ export default function LandingPage() {
             </p>
           </div>
         </div>
+        <p className="text-xs text-zinc-500 mt-10 max-w-xl">
+          Demo disclosure: inventory counts, delivery estimates, rider locations, and order
+          tracking are simulated — not connected to live restaurant POS systems or GPS networks.
+        </p>
       </main>
     </div>
   );

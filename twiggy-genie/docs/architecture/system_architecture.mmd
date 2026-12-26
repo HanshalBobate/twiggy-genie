@@ -1,0 +1,52 @@
+flowchart TB
+    subgraph L1["A. AI Interfaces"]
+        EXT["External AI Assistants<br/>(Any MCP Client)"]
+        SA["Standalone Groq Agent<br/>(examples/external_mcp_client/agent.py)"]
+        WEB["Twiggy Genie Web App<br/>(Next.js 16 + BFF HttpOnly Cookies)"]
+    end
+
+    subgraph L2["B. Integration Layer (Direct / No Frontend Dependency)"]
+        MCP["MCP Streamable HTTP Endpoint (/mcp)<br/>Official mcp==2.4.1 SDK · Bearer Auth"]
+        TOOLS["Exact 8 Commerce Tools<br/>search_restaurants · get_menu · add_to_cart · view_cart<br/>preview_order · place_order · track_order · cancel_order"]
+        REST["FastAPI REST API (/api/*)"]
+    end
+
+    subgraph L3["C. Intelligence & Safety Layer"]
+        NLU["Intent Understanding & Preferences"]
+        REC["Deterministic-First Recommendations"]
+        GRD["Server-Side Guardrails<br/>Diet · Allergens · Budget · >₹2,000 Confirm"]
+        CONF["Single-Use Order Confirmation"]
+    end
+
+    subgraph L4["D. Commerce & Simulation Layer"]
+        CAT["120 Restaurants & 3,000 Dishes"]
+        CART["Single-Restaurant Cart<br/>(Unique Constraints + Atomic Updates)"]
+        ORD["Strict Order Lifecycle<br/>(Idempotency-Key + Atomic Claim)"]
+        INV["Simulated Inventory<br/>(Reserve / Release / Commit)"]
+        LOG["Simulated Logistics & ETA"]
+    end
+
+    subgraph L5["E. Persistence & Observability"]
+        DB[("SQLite (WAL, FK=ON)<br/>5 Versioned Migrations")]
+        OBS["AI Traces & Tool Analytics<br/>(Redacted · Fail-Safe)"]
+        ADM["Admin Dashboards<br/>(/admin/observability · /admin/operations)"]
+    end
+
+    EXT -->|"Authorization: Bearer"| MCP
+    SA -->|"Authorization: Bearer"| MCP
+    WEB -->|"SSE + BFF Proxy"| REST
+    REST -->|"X-Trace-Id"| MCP
+    MCP --> TOOLS
+    TOOLS --> GRD
+    TOOLS --> CONF
+    REST --> NLU
+    REST --> REC
+    GRD --> CAT
+    GRD --> CART
+    CONF --> ORD
+    ORD --> INV
+    ORD --> LOG
+    CAT & CART & ORD & INV & LOG --> DB
+    MCP & REST --> OBS
+    OBS --> DB
+    OBS --> ADM

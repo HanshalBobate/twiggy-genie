@@ -3,10 +3,12 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.guardrails.validators import validate_budget, validate_dish_for_profile
 from app.models.commerce import Cart, CartItem
 from app.models.restaurant import Dish, Restaurant
 from app.models.user import User
+from app.services.delivery import is_within_open_hours
 
 
 def get_or_create_cart(db: Session, user: User) -> Cart:
@@ -51,6 +53,11 @@ def add_item_to_cart(db: Session, user: User, dish_id: str, quantity: int) -> Ca
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot add items from a closed or unavailable restaurant.",
         )
+    if settings.enforce_open_hours and not is_within_open_hours(restaurant.open_hours):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Restaurant is outside opening hours ({restaurant.open_hours}, Asia/Kolkata).",
+        )
 
     validate_dish_for_profile(user.profile, dish)
 
@@ -67,8 +74,9 @@ def add_item_to_cart(db: Session, user: User, dish_id: str, quantity: int) -> Ca
     existing_item = next((i for i in cart.items if i.dish_id == dish_id), None)
     current_subtotal = calculate_cart_subtotal_paise(cart)
     projected_subtotal = current_subtotal + (dish.price_paise * quantity)
+    projected_total = projected_subtotal + settings.delivery_fee_paise
     if user.profile is not None:
-        validate_budget(user.profile.budget_paise, projected_subtotal)
+        validate_budget(user.profile.budget_paise, projected_total)
 
     cart.restaurant_id = dish.restaurant_id
     if existing_item is not None:
@@ -116,8 +124,9 @@ def update_cart_item(db: Session, user: User, item_id: int, quantity: int) -> Ca
         i.dish.price_paise * i.quantity for i in cart.items if i.id != item_id and i.dish is not None
     )
     projected_subtotal = other_subtotal + (item.dish.price_paise * quantity)
+    projected_total = projected_subtotal + settings.delivery_fee_paise
     if user.profile is not None:
-        validate_budget(user.profile.budget_paise, projected_subtotal)
+        validate_budget(user.profile.budget_paise, projected_total)
 
     item.quantity = quantity
     db.commit()

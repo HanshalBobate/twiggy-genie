@@ -11,7 +11,7 @@ from app.schemas.commerce import (
     PaginatedRestaurants,
     RestaurantOut,
 )
-from app.services.delivery import calculate_delivery_eta
+from app.services.delivery import calculate_delivery_eta, get_restaurant_prep_minutes
 
 router = APIRouter(prefix="/api", tags=["commerce"])
 
@@ -58,11 +58,22 @@ def list_restaurants(
     stmt = stmt.order_by(sort_col.desc() if sort_order == "desc" else sort_col.asc())
 
     restaurants = list(db.scalars(stmt).all())
+    prep_map: dict[str, int] = {}
+    if restaurants:
+        rids = [r.id for r in restaurants]
+        prep_rows = db.execute(
+            select(Dish.restaurant_id, func.avg(Dish.prep_minutes))
+            .where(Dish.restaurant_id.in_(rids))
+            .group_by(Dish.restaurant_id)
+        ).all()
+        for rid, avg_p in prep_rows:
+            if avg_p is not None:
+                prep_map[rid] = max(1, int(round(float(avg_p))))
 
     enriched: list[RestaurantOut] = []
     for rest in restaurants:
         eta = calculate_delivery_eta(
-            prep_minutes=None,
+            prep_minutes=prep_map.get(rest.id),
             rest_lat=rest.lat,
             rest_lng=rest.lng,
             user_lat=user_lat,
@@ -91,14 +102,35 @@ def list_restaurants(
 
 
 @router.get("/restaurants/{restaurant_id}", response_model=RestaurantOut)
-def get_restaurant(restaurant_id: str, db: Session = Depends(get_db)) -> Restaurant:
+def get_restaurant(
+    restaurant_id: str,
+    user_lat: float | None = Query(default=None),
+    user_lng: float | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> RestaurantOut:
     restaurant = db.get(Restaurant, restaurant_id)
     if restaurant is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Restaurant {restaurant_id!r} not found",
         )
-    return restaurant
+    eta = calculate_delivery_eta(
+        prep_minutes=get_restaurant_prep_minutes(db, restaurant.id),
+        rest_lat=restaurant.lat,
+        rest_lng=restaurant.lng,
+        user_lat=user_lat,
+        user_lng=user_lng,
+    )
+    out = RestaurantOut.model_validate(restaurant)
+    out.delivery_estimate = DeliveryEstimateOut(
+        prep_minutes=eta.prep_minutes,
+        estimated_travel_minutes=eta.estimated_travel_minutes,
+        estimated_delivery_minutes=eta.estimated_delivery_minutes,
+        distance_km=eta.distance_km,
+        is_estimate=eta.is_estimate,
+        estimation_method=eta.estimation_method,
+    )
+    return out
 
 
 @router.get("/restaurants/{restaurant_id}/menu", response_model=PaginatedDishes)

@@ -3,11 +3,39 @@ import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8000";
 
+const ALLOWED_PREFIXES = [
+  "health",
+  "auth/me",
+  "restaurants",
+  "dishes",
+  "cart",
+  "orders",
+  "chat",
+  "recommendations",
+  "preferences",
+  "admin/observability",
+  "admin/operations",
+];
+
+function isAllowedPath(segments: string[]): boolean {
+  if (!segments.length) return false;
+  for (const seg of segments) {
+    if (!seg || seg === "." || seg === ".." || seg.includes("..") || seg.includes("/") || seg.includes("\\")) {
+      return false;
+    }
+  }
+  const joined = segments.join("/");
+  return ALLOWED_PREFIXES.some((prefix) => joined === prefix || joined.startsWith(`${prefix}/`));
+}
+
 async function handleProxy(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params;
+  if (!isAllowedPath(path)) {
+    return NextResponse.json({ detail: "Proxy path not allowed" }, { status: 403 });
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get("tg_token")?.value;
 

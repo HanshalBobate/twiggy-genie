@@ -1,5 +1,6 @@
 from contextvars import ContextVar
 from datetime import datetime, timezone
+import logging
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,7 +11,37 @@ from app.auth.security import hash_token
 from app.database import SessionLocal
 from app.models.user import AuthToken, User
 
+logger = logging.getLogger(__name__)
+
 current_user_id_ctx: ContextVar[int | None] = ContextVar("current_user_id_ctx", default=None)
+current_mcp_source_ctx: ContextVar[str] = ContextVar("current_mcp_source_ctx", default="external_mcp")
+current_trace_id_ctx: ContextVar[str | None] = ContextVar("current_trace_id_ctx", default=None)
+
+
+def _record_mcp_auth_failure(reason: str, path: str) -> None:
+    """Fail-safe recording of unauthorized MCP requests without storing secrets or raw headers."""
+    try:
+        from app.observability.collector import TraceCollector
+
+        with SessionLocal() as db:
+            tracer = TraceCollector(
+                db=db,
+                session_id="mcp:auth",
+                user_id=0,
+                model="external-mcp",
+            )
+            tracer.user_ref = "anonymous"
+            tracer.start()
+            tracer.record(
+                event_type="auth_failed",
+                status="blocked",
+                tool_name=None,
+                duration_ms=0,
+                metadata={"source": "external_mcp", "reason": reason, "path": path},
+            )
+            tracer.finish(status="blocked", total_duration_ms=0, guardrail_block_count=1)
+    except Exception:
+        logger.debug("MCP auth failure trace skipped (non-fatal)")
 
 
 def resolve_user_from_token(db: Session, raw_token: str) -> User | None:
@@ -46,7 +77,9 @@ class MCPAuthMiddleware:
 
         headers = dict(scope.get("headers", []))
         auth_header = headers.get(b"authorization", b"").decode("latin-1")
+        path = str(scope.get("path", "/mcp"))
         if not auth_header.lower().startswith("bearer "):
+            _record_mcp_auth_failure("missing_bearer_header", path)
             resp = JSONResponse(
                 {"detail": "Missing or invalid Authorization Bearer header"},
                 status_code=401,
@@ -60,6 +93,7 @@ class MCPAuthMiddleware:
             user = resolve_user_from_token(db, raw_token)
 
         if user is None:
+            _record_mcp_auth_failure("invalid_or_expired_token", path)
             resp = JSONResponse(
                 {"detail": "Invalid or expired bearer token"},
                 status_code=401,
@@ -68,8 +102,15 @@ class MCPAuthMiddleware:
             await resp(scope, receive, send)
             return
 
+        ext_trace_id = headers.get(b"x-trace-id", b"").decode("latin-1").strip() or None
+        source = "internal_agent" if ext_trace_id else "external_mcp"
+
         token_ctx = current_user_id_ctx.set(user.id)
+        source_ctx = current_mcp_source_ctx.set(source)
+        trace_ctx = current_trace_id_ctx.set(ext_trace_id)
         try:
             await self.app(scope, receive, send)
         finally:
             current_user_id_ctx.reset(token_ctx)
+            current_mcp_source_ctx.reset(source_ctx)
+            current_trace_id_ctx.reset(trace_ctx)

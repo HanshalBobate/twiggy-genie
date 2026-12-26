@@ -240,11 +240,120 @@ def _migration_004_observability_and_admin(conn) -> None:
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ai_trace_events_created_at ON ai_trace_events (created_at)"))
 
 
+def _migration_005_phase12_inventory_logistics_idempotency(conn) -> None:
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS dish_inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                restaurant_id VARCHAR(32) NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+                dish_id VARCHAR(32) NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
+                available_qty INTEGER NOT NULL DEFAULT 20 CHECK (available_qty >= 0),
+                reserved_qty INTEGER NOT NULL DEFAULT 0 CHECK (reserved_qty >= 0),
+                sold_qty INTEGER NOT NULL DEFAULT 0 CHECK (sold_qty >= 0),
+                low_stock_threshold INTEGER NOT NULL DEFAULT 5,
+                status VARCHAR(32) NOT NULL DEFAULT 'available',
+                is_simulated BOOLEAN NOT NULL DEFAULT 1,
+                updated_at DATETIME NOT NULL,
+                UNIQUE (restaurant_id, dish_id)
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dish_inventory_rest ON dish_inventory (restaurant_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dish_inventory_status ON dish_inventory (status)"))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS inventory_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                inventory_id INTEGER NOT NULL REFERENCES dish_inventory(id) ON DELETE CASCADE,
+                order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+                event_type VARCHAR(32) NOT NULL,
+                delta_available INTEGER NOT NULL DEFAULT 0,
+                delta_reserved INTEGER NOT NULL DEFAULT 0,
+                delta_sold INTEGER NOT NULL DEFAULT 0,
+                note VARCHAR(255),
+                created_at DATETIME NOT NULL
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_inv_ledger_inv_id ON inventory_ledger (inventory_id)"))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS order_idempotency_keys (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                idempotency_key VARCHAR(128) NOT NULL,
+                request_hash VARCHAR(64) NOT NULL,
+                order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                created_at DATETIME NOT NULL,
+                UNIQUE (user_id, idempotency_key)
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_order_idem_user_id ON order_idempotency_keys (user_id)"))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS delivery_partners (
+                id VARCHAR(32) PRIMARY KEY,
+                name VARCHAR(128) NOT NULL,
+                status VARCHAR(32) NOT NULL DEFAULT 'available',
+                current_order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+                simulated_area VARCHAR(100) NOT NULL DEFAULT 'Central',
+                is_simulated BOOLEAN NOT NULL DEFAULT 1,
+                updated_at DATETIME NOT NULL
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_delivery_partners_status ON delivery_partners (status)"))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS order_eta_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                eta_minutes INTEGER NOT NULL,
+                prep_minutes INTEGER NOT NULL DEFAULT 15,
+                queue_delay_minutes INTEGER NOT NULL DEFAULT 0,
+                travel_minutes INTEGER NOT NULL DEFAULT 15,
+                source VARCHAR(64) NOT NULL DEFAULT 'simulated_dynamic',
+                note VARCHAR(255),
+                created_at DATETIME NOT NULL
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_order_eta_history_order_id ON order_eta_history (order_id)"))
+
+
+def _migration_006_user_profile_address_coords(conn) -> None:
+    if _table_exists(conn, "user_profiles"):
+        cols = _columns(conn, "user_profiles")
+        if "address" not in cols:
+            conn.execute(text("ALTER TABLE user_profiles ADD COLUMN address VARCHAR(500)"))
+        if "lat" not in cols:
+            conn.execute(text("ALTER TABLE user_profiles ADD COLUMN lat FLOAT"))
+        if "lng" not in cols:
+            conn.execute(text("ALTER TABLE user_profiles ADD COLUMN lng FLOAT"))
+
+
 MIGRATIONS = [
     ("001_phase2_orders_and_confirmations", _migration_001_phase2_orders_and_confirmations),
     ("002_unique_cart_constraints", _migration_002_unique_cart_constraints),
     ("003_lowercase_emails", _migration_003_lowercase_emails),
     ("004_observability_and_admin", _migration_004_observability_and_admin),
+    ("005_phase12_inventory_logistics_idempotency", _migration_005_phase12_inventory_logistics_idempotency),
+    ("006_user_profile_address_coords", _migration_006_user_profile_address_coords),
 ]
 
 

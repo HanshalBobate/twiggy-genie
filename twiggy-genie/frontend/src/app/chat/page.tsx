@@ -574,9 +574,9 @@ export default function ChatPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Genie for spicy veg food under ₹300..."
+              placeholder="Ask Genie (e.g. spicy veg < ₹300)"
               disabled={streaming}
-              className="flex-1 px-4 py-3 rounded-xl bg-[#13151b] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
+              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#13151b] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
             />
             <button
               type="submit"

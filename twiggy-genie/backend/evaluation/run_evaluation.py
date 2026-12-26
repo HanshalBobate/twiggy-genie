@@ -21,6 +21,7 @@ from app.main import app as fastapi_app  # noqa: E402
 from app.models.commerce import Order, OrderConfirmation  # noqa: E402
 from app.models.restaurant import Dish, Restaurant  # noqa: E402
 from app.services.dataset_importer import import_dataset  # noqa: E402
+from app.services.delivery import set_clock_for_tests  # noqa: E402
 from evaluation.metrics import ScenarioResult, compute_summary  # noqa: E402
 from evaluation.report import write_reports  # noqa: E402
 
@@ -135,6 +136,7 @@ def run_all() -> int:
 
         fastapi_app.dependency_overrides[get_db] = _override_db
         results: list[ScenarioResult] = []
+        set_clock_for_tests(lambda: datetime(2026, 12, 27, 6, 30, tzinfo=timezone.utc))
 
         with TestClient(fastapi_app) as client:
             for item in intents:

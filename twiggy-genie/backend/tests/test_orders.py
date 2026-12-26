@@ -76,13 +76,14 @@ def test_order_preview_place_track_and_lifecycle(client: TestClient, db_session:
     assert order is not None
     step_order_lifecycle(db_session, order, note="Restaurant accepted")
     step_order_lifecycle(db_session, order, note="Preparing food")
+    step_order_lifecycle(db_session, order, note="Ready for pickup")
     step_order_lifecycle(db_session, order, note="Out for delivery")
     step_order_lifecycle(db_session, order, note="Delivered")
 
     track = client.get(f"/api/orders/{order_id}/track", headers=h1)
     assert track.status_code == 200
     assert track.json()["order"]["status"] == "DELIVERED"
-    assert len(track.json()["status_history"]) == 5
+    assert len(track.json()["status_history"]) == 6
 
     # Cannot cancel after delivery
     cancel_after = client.post(f"/api/orders/{order_id}/cancel", json={"reason": "Late"}, headers=h1)

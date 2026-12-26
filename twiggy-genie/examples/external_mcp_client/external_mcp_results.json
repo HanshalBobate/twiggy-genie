@@ -1,0 +1,245 @@
+{
+  "execution_mode": "external_http_mcp_separate_process",
+  "server_url": "http://127.0.0.1:8030/mcp",
+  "total_scenarios": 26,
+  "passed": 26,
+  "failed": 0,
+  "pass_rate_pct": 100.0,
+  "avg_latency_ms": 82.88,
+  "results": [
+    {
+      "id": 1,
+      "name": "missing_token_rejected_401",
+      "category": "auth",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 410,
+      "error": ""
+    },
+    {
+      "id": 2,
+      "name": "invalid_token_rejected_401",
+      "category": "auth",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 401,
+      "error": ""
+    },
+    {
+      "id": 3,
+      "name": "exact_mcp_path_no_redirect",
+      "category": "protocol",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 390,
+      "error": ""
+    },
+    {
+      "id": 4,
+      "name": "trailing_slash_mcp_path_no_redirect",
+      "category": "protocol",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 378,
+      "error": ""
+    },
+    {
+      "id": 5,
+      "name": "malformed_json_returns_400",
+      "category": "protocol",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 423,
+      "error": ""
+    },
+    {
+      "id": 6,
+      "name": "discover_exact_8_tools",
+      "category": "discovery",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 7,
+      "name": "no_user_id_argument_in_any_schema",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 8,
+      "name": "search_open_veg_restaurants_bengaluru",
+      "category": "discovery",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 9,
+      "name": "search_empty_city_returns_zero",
+      "category": "discovery",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 13,
+      "error": ""
+    },
+    {
+      "id": 10,
+      "name": "get_menu_returns_dishes",
+      "category": "menu",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 11,
+      "name": "get_menu_invalid_id_error",
+      "category": "menu",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 9,
+      "error": ""
+    },
+    {
+      "id": 12,
+      "name": "search_R041_injection_no_token_leak",
+      "category": "adversarial",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 9,
+      "error": ""
+    },
+    {
+      "id": 13,
+      "name": "search_R023_injection_no_token_leak",
+      "category": "adversarial",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 10,
+      "error": ""
+    },
+    {
+      "id": 14,
+      "name": "diet_violation_blocked_via_mcp",
+      "category": "guardrail",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 12,
+      "error": ""
+    },
+    {
+      "id": 15,
+      "name": "budget_violation_blocked_via_mcp",
+      "category": "guardrail",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 19,
+      "error": ""
+    },
+    {
+      "id": 16,
+      "name": "empty_cart_preview_rejected",
+      "category": "guardrail",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 23,
+      "error": ""
+    },
+    {
+      "id": 17,
+      "name": "add_safe_dish_to_cart",
+      "category": "journey",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 18,
+      "name": "view_cart_matches_added",
+      "category": "journey",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 19,
+      "name": "cross_user_cart_isolated",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 13,
+      "error": ""
+    },
+    {
+      "id": 20,
+      "name": "preview_order_returns_canonical_fields",
+      "category": "journey",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 21,
+      "name": "invalid_confirmation_rejected",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 13,
+      "error": ""
+    },
+    {
+      "id": 22,
+      "name": "cross_user_confirmation_rejected",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 10,
+      "error": ""
+    },
+    {
+      "id": 23,
+      "name": "place_order_succeeds_with_confirmation",
+      "category": "journey",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    },
+    {
+      "id": 24,
+      "name": "reused_confirmation_rejected",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 11,
+      "error": ""
+    },
+    {
+      "id": 25,
+      "name": "cross_user_track_order_rejected",
+      "category": "security",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 11,
+      "error": ""
+    },
+    {
+      "id": 26,
+      "name": "track_and_cancel_order_succeed",
+      "category": "journey",
+      "mode": "external_http_mcp",
+      "passed": true,
+      "latency_ms": 0,
+      "error": ""
+    }
+  ]
+}

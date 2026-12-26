@@ -6,7 +6,7 @@ from app.auth.dependencies import get_current_user
 from app.auth.security import create_access_token, hash_password, verify_password
 from app.database import get_db
 from app.models.user import User, UserProfile
-from app.schemas.auth import LoginRequest, SignupRequest, TokenResponse, UserOut
+from app.schemas.auth import LoginRequest, ProfileUpdateRequest, SignupRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -36,6 +36,9 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenRespon
         diet=payload.diet,
         allergens=payload.allergens,
         city=payload.city,
+        address=payload.address,
+        lat=payload.lat,
+        lng=payload.lng,
         budget_paise=budget_paise,
     )
     db.add(profile)
@@ -67,4 +70,36 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 
 @router.get("/me", response_model=UserOut)
 def get_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(
+    payload: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name
+    profile = current_user.profile
+    if profile is None:
+        profile = UserProfile(user_id=current_user.id)
+        db.add(profile)
+        db.flush()
+    if payload.diet is not None:
+        profile.diet = payload.diet
+    if payload.allergens is not None:
+        profile.allergens = payload.allergens
+    if payload.city is not None:
+        profile.city = payload.city
+    if payload.address is not None:
+        profile.address = payload.address
+    if payload.lat is not None:
+        profile.lat = payload.lat
+    if payload.lng is not None:
+        profile.lng = payload.lng
+    if payload.budget is not None:
+        profile.budget_paise = payload.budget * 100
+    db.commit()
+    db.refresh(current_user)
     return current_user

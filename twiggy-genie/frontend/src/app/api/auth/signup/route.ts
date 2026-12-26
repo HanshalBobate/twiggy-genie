@@ -15,11 +15,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(data, { status: res.status });
   }
 
+  const isSecure =
+    process.env.COOKIE_SECURE === "true" ||
+    req.headers.get("x-forwarded-proto") === "https" ||
+    req.nextUrl.protocol === "https:";
   const response = NextResponse.json({ ok: true }, { status: 201 });
   response.cookies.set("tg_token", data.access_token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
     path: "/",
     maxAge: 60 * 60 * 24,
   });

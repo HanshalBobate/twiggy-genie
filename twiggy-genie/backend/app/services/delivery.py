@@ -1,5 +1,12 @@
 import math
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 
 EARTH_RADIUS_KM = 6371.0
@@ -7,6 +14,66 @@ AVERAGE_DELIVERY_SPEED_KMH = 25.0
 PICKUP_HANDOFF_BUFFER_MINUTES = 5
 FALLBACK_TRAVEL_MINUTES = 15
 DEFAULT_PREP_MINUTES = 15
+
+try:
+    IST_TZ = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:
+    IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
+
+# Test-only injectable clock hook (defaults to real UTC wall clock in production)
+_CLOCK_FN: Callable[[], datetime] | None = None
+
+
+def set_clock_for_tests(fn: Callable[[], datetime] | None) -> None:
+    global _CLOCK_FN
+    _CLOCK_FN = fn
+
+
+def get_current_utc() -> datetime:
+    if _CLOCK_FN is not None:
+        dt = _CLOCK_FN()
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc)
+
+
+def is_within_open_hours(open_hours: str | None, now_utc: datetime | None = None) -> bool:
+    """Evaluate HH:MM-HH:MM opening interval in Asia/Kolkata (supports overnight like 18:00-02:00).
+
+    - Missing/blank open_hours defers to Restaurant.is_open (returns True).
+    - Malformed strings or invalid hours/minutes fail CLOSED (returns False).
+    """
+    if open_hours is None or not open_hours.strip():
+        return True
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*", open_hours)
+    if not m:
+        return False
+    sh, sm, eh, em = (int(m.group(i)) for i in range(1, 5))
+    if not (0 <= sh <= 23 and 0 <= eh <= 23 and 0 <= sm <= 59 and 0 <= em <= 59):
+        return False
+    start_min = sh * 60 + sm
+    end_min = eh * 60 + em
+    ref = now_utc if now_utc is not None else get_current_utc()
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=timezone.utc)
+    local_dt = ref.astimezone(IST_TZ)
+    cur_min = local_dt.hour * 60 + local_dt.minute
+    if start_min == end_min:
+        return True
+    if start_min < end_min:
+        return start_min <= cur_min < end_min
+    # Overnight window (e.g., 18:00-02:00)
+    return cur_min >= start_min or cur_min < end_min
+
+
+def get_restaurant_prep_minutes(db: Session, restaurant_id: str) -> int:
+    from app.models.restaurant import Dish
+
+    avg_prep = db.scalar(
+        select(func.avg(Dish.prep_minutes)).where(Dish.restaurant_id == restaurant_id)
+    )
+    if avg_prep is None:
+        return DEFAULT_PREP_MINUTES
+    return max(1, int(round(float(avg_prep))))
 
 
 @dataclass(frozen=True)

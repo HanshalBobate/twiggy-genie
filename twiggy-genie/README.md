@@ -138,13 +138,13 @@ curl -s -X POST http://127.0.0.1:8000/mcp \
 | Competition benchmark suite *(Phase 28 baseline)* | **282 / 282** | 0 | — | `34.14s` | `0` |
 | Real-HTTP MCP concurrency regression *(Phase 28)* | **135 / 135** | 0 | — | — | `0` |
 
-### 2. Live Groq LLM Benchmark — 33/40 Official Intents (`openai/gpt-oss-120b`)
+### 2. Live Groq LLM Benchmark — **All 40/40 Official Intents** (`openai/gpt-oss-120b`)
 - **Mode**: Real live Groq API (`GroqKeyPool` across 3 keys) + real Streamable HTTP `/mcp` (`evaluation/run_official_llm_eval.py`) against a disposable copy of SQLite (`official_llm_results_40.json`).
-- **Scope**: Exceeds the **M6 requirement (≥ 25 intents)** — completed **33 / 40 official intents** (all **13/13 unique templates** + **20 city/profile variants**; IDs `34..40` were not reached before the run was canceled after rate-limit cooldowns).
+- **Scope**: **Complete 40 / 40 official intents** (`0` blocked by 429) — all 13 unique templates + 27 city/profile variants.
 
 | Completed | Passed | Failed | Constraint Violations | Avg MCP Calls | Avg Latency | Total Tokens | Estimated Cost |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| **33 / 40** | **32 / 33 (96.97%)** | `1` *(ID #10 strict text heuristic)* | **0** | `1.91` | `33,233.2 ms` *(incl. 429 failover waits)* | **`174,667`** | Unavailable *(`GROQ_INPUT_PRICE_PER_1M` / `GROQ_OUTPUT_PRICE_PER_1M` unset)* |
+| **40 / 40** | **39 / 40 (97.50%)** | `1` *(ID #10 strict text heuristic)* | **0** | `1.98` | `32,864.8 ms` *(incl. 429 failover waits)* | **`221,313`** | Unavailable *(`GROQ_INPUT_PRICE_PER_1M` / `GROQ_OUTPUT_PRICE_PER_1M` unset)* |
 
 *Highlight:* Official intent **ID #9** (which failed in Phase 16 with `HTTP 400 tool_use_failed`) **passed cleanly** after the strict JSON retry & tool-recovery fixes.
 

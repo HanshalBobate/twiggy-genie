@@ -1,0 +1,42 @@
+FROM node:22-alpine AS deps
+
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci || npm install
+
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine AS runner
+
+ARG BUILD_COMMIT_SHA=unknown
+
+LABEL org.opencontainers.image.source="https://github.com/HanshalBobate/twiggy-genie" \
+      org.opencontainers.image.title="Twiggy Genie Frontend" \
+      org.opencontainers.image.revision="${BUILD_COMMIT_SHA}"
+
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    APP_COMMIT_SHA="${BUILD_COMMIT_SHA}"
+
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+RUN printf "%s\n" "${BUILD_COMMIT_SHA}" > /app/BUILD_COMMIT && chown node:node /app/BUILD_COMMIT
+
+USER node
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=4 \
+  CMD node -e "const p=process.env.PORT||3000; fetch('http://127.0.0.1:'+p+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["sh", "-c", "exec ./node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-3000}"]

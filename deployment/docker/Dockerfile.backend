@@ -1,0 +1,44 @@
+FROM python:3.13-slim
+
+ARG BUILD_COMMIT_SHA=unknown
+
+LABEL org.opencontainers.image.source="https://github.com/HanshalBobate/twiggy-genie" \
+      org.opencontainers.image.title="Twiggy Genie Backend" \
+      org.opencontainers.image.revision="${BUILD_COMMIT_SHA}"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PORT=8000 \
+    APP_COMMIT_SHA="${BUILD_COMMIT_SHA}"
+
+# Create non-root runtime user
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+WORKDIR /app
+
+# Install Python dependencies first for layer caching
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy backend source, startup initializer, and official competition dataset
+COPY backend/app ./app
+COPY backend/scripts ./scripts
+COPY backend/entrypoint.py ./entrypoint.py
+COPY dataset/raw/extracted/twiggy_genie_v1 ./dataset/twiggy_genie_v1
+
+# Record embedded build commit SHA and prepare writable persistent volume mount directory
+RUN printf "%s\n" "${BUILD_COMMIT_SHA}" > /app/BUILD_COMMIT && \
+    mkdir -p /app/data && \
+    chown -R appuser:appuser /app/data /app/BUILD_COMMIT
+
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=4 \
+  CMD python -c "import os, urllib.request; p=os.getenv('PORT','8000'); urllib.request.urlopen(f'http://127.0.0.1:{p}/api/health', timeout=3)" || exit 1
+
+# Single worker is intentional for SQLite single-writer consistency.
+CMD ["sh", "-c", "export PORT=${PORT:-8000} && python entrypoint.py && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers 1"]

@@ -1,0 +1,52 @@
+services:
+  twiggy-genie:
+    build:
+      context: .
+      dockerfile: Dockerfile.selfhost
+    image: twiggy-genie-selfhost:latest
+    container_name: twiggy-genie
+    ports:
+      # Bound to localhost only so traffic enters through Cloudflare Tunnel (or local browser)
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      - PORT=8080
+      - APP_ENV=production
+      - DEBUG=false
+      - DATABASE_URL=sqlite:////app/data/twiggy_genie.db
+      - MCP_SERVER_URL=http://127.0.0.1:8000/mcp
+      - BACKEND_URL=http://127.0.0.1:8000
+      - ENFORCE_OPEN_HOURS=true
+    volumes:
+      - twiggy_selfhost_data:/app/data
+    restart: unless-stopped
+
+  # Optional: Temporary public HTTPS URL (no Cloudflare account required)
+  # Start with: docker compose -f docker-compose.selfhost.yml --profile quick-tunnel up -d
+  cloudflared-quick:
+    image: cloudflare/cloudflared:latest
+    container_name: twiggy-genie-quick-tunnel
+    profiles: ["quick-tunnel"]
+    command: tunnel --no-autoupdate --url http://twiggy-genie:8080
+    depends_on:
+      twiggy-genie:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional: Permanent custom-domain Cloudflare Tunnel (requires CLOUDFLARE_TUNNEL_TOKEN in .env)
+  # Start with: docker compose -f docker-compose.selfhost.yml --profile named-tunnel up -d
+  cloudflared-named:
+    image: cloudflare/cloudflared:latest
+    container_name: twiggy-genie-named-tunnel
+    profiles: ["named-tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      twiggy-genie:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  twiggy_selfhost_data:

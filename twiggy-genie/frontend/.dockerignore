@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.local.example
+*.log
+*.tsbuildinfo
+.git/
+.gitignore
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -27,6 +27,11 @@ backups/
 **/.env
 .env.local
 **/.env.local
+deployment/.env
+deployment/.state/
+deployment/.build/
+deployment/backups/
+twiggy-genie-deployment-package*
 
 # Testing & logs
 .pytest_cache/

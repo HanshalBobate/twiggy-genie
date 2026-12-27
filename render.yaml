@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: twiggy-genie-backend
+    runtime: docker
+    plan: starter
+    rootDir: twiggy-genie
+    dockerfilePath: backend/Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: twiggy-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        value: sqlite:////app/data/twiggy_genie.db
+      - key: MCP_SERVER_URL
+        value: http://127.0.0.1:10000/mcp
+      - key: ENFORCE_OPEN_HOURS
+        value: "true"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+
+  - type: web
+    name: twiggy-genie-frontend
+    runtime: docker
+    plan: free
+    rootDir: twiggy-genie/frontend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NODE_ENV
+        value: production
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: twiggy-genie-backend
+          property: hostport

@@ -1,0 +1,59 @@
+# Secrets & environment
+.env
+**/.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Databases & backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+**/backups/
+
+# Python virtualenvs & caches
+.venv/
+**/.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+**/.pytest_cache/
+.coverage
+htmlcov/
+
+# Node & Next.js
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+*.tsbuildinfo
+
+# Archives & non-production duplicates
+*.rar
+*.zip
+frontend/
+frontend_polished/
+test_ui/
+artifacts/
+docs/
+submission/
+evaluations/
+examples/
+backend/tests/
+backend/evaluation/
+
+# Git & IDE
+.git/
+.gitignore
+*.md
+*.csv
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

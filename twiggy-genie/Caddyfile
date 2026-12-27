@@ -1,0 +1,64 @@
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges 127.0.0.1/8
+	}
+}
+
+:{$PORT:8080} {
+	# Remote MCP Streamable HTTP endpoint (disable response buffering for SSE/streaming)
+	handle /mcp {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
+	}
+	handle /mcp/* {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Next.js BFF routes (session cookie auth + authenticated proxy)
+	handle /api/auth/login {
+		reverse_proxy 127.0.0.1:3000 {
+			flush_interval -1
+		}
+	}
+	handle /api/auth/signup {
+		reverse_proxy 127.0.0.1:3000 {
+			flush_interval -1
+		}
+	}
+	handle /api/auth/logout {
+		reverse_proxy 127.0.0.1:3000 {
+			flush_interval -1
+		}
+	}
+	handle /api/proxy/* {
+		reverse_proxy 127.0.0.1:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Direct FastAPI REST API, eval token, health check, and OpenAPI docs
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
+	}
+	handle /docs* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle /openapi.json {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle /redoc* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Everything else -> Next.js UI
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}

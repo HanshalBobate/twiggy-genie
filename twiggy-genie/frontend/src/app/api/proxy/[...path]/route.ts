@@ -1,7 +1,10 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8000";
+const _RAW_BACKEND_URL = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const BACKEND_URL = /^https?:\/\//i.test(_RAW_BACKEND_URL)
+  ? _RAW_BACKEND_URL
+  : `http://${_RAW_BACKEND_URL}`;
 
 const ALLOWED_PREFIXES = [
   "health",

@@ -1,0 +1,118 @@
+name: twiggy-genie-deploy
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:-twiggy-genie-backend}:${IMAGE_TAG:-latest}
+    container_name: twiggy-genie-backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+      - APP_ENV=${APP_ENV:-production}
+      - DEBUG=${DEBUG:-false}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/twiggy_genie.db}
+      - ENFORCE_OPEN_HOURS=${ENFORCE_OPEN_HOURS:-true}
+      - MCP_SERVER_URL=${MCP_SERVER_URL:-http://backend:8000/mcp}
+    volumes:
+      - twiggy_data:/app/data
+    networks:
+      - twiggy_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 25s
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-twiggy-genie-frontend}:${IMAGE_TAG:-latest}
+    container_name: twiggy-genie-frontend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - twiggy_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 25s
+
+  # Optional single-origin reverse proxy (start with: docker compose --profile proxy up -d)
+  caddy:
+    image: caddy:2-alpine
+    container_name: twiggy-genie-proxy
+    profiles: ["proxy"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8080}:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - twiggy_net
+
+  # Optional temporary Cloudflare Quick Tunnel (no account required)
+  # Start with: docker compose --profile proxy --profile quick-tunnel up -d
+  cloudflared-quick:
+    image: cloudflare/cloudflared:latest
+    container_name: twiggy-genie-quick-tunnel
+    profiles: ["quick-tunnel"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: tunnel --no-autoupdate --url http://caddy:8080
+    depends_on:
+      - caddy
+    networks:
+      - twiggy_net
+
+  # Optional permanent Cloudflare Named Tunnel (requires CLOUDFLARE_TUNNEL_TOKEN in .env)
+  # Start with: docker compose --profile proxy --profile named-tunnel up -d
+  cloudflared-named:
+    image: cloudflare/cloudflared:latest
+    container_name: twiggy-genie-named-tunnel
+    profiles: ["named-tunnel"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - caddy
+    networks:
+      - twiggy_net
+
+volumes:
+  twiggy_data:
+    name: twiggy_genie_data
+
+networks:
+  twiggy_net:
+    name: twiggy_genie_net

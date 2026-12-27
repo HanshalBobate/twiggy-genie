@@ -23,6 +23,71 @@ h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; letter-spa
 :focus-visible { outline: 2px solid var(--color-orange-400); outline-offset: 2px; }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+
+/* Subtle atmospheric lighting preserving the night-plum + warm saffron identity */
+.bg-genie-ambient {
+  background-color: var(--color-night);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% -5%, rgba(255, 178, 36, 0.11), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 8%, rgba(124, 58, 173, 0.14), transparent 65%),
+    radial-gradient(ellipse 50% 35% at 50% 100%, rgba(16, 185, 129, 0.05), transparent 65%);
+}
+
+.bg-genie-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.card-elevated {
+  background: linear-gradient(180deg, rgba(47, 33, 59, 0.55) 0%, rgba(34, 23, 44, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px -12px rgba(7, 3, 12, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 189, 69, 0.32);
+  box-shadow: 0 18px 38px -14px rgba(7, 3, 12, 0.78), 0 0 0 1px rgba(255, 189, 69, 0.08);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.animate-fade-up {
+  animation: fadeUp 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-up-delay {
+  animation: fadeUp 560ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-gentle-float {
+  animation: gentleFloat 6s ease-in-out infinite;
+}
+
+.animate-bar-grow {
+  transform-origin: left center;
+  animation: barGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* 16px inputs & 44px touch targets on mobile stop iOS from zooming on focus */
 @media (max-width: 639px) {
   input, select, textarea { font-size: 16px !important; min-height: 44px; }

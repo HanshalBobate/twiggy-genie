@@ -1,26 +1,74 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Loader2, XCircle } from "lucide-react";
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  Loader2,
+  Receipt,
+  Search,
+  ShoppingCart,
+  Truck,
+  Wrench,
+  XCircle,
+} from "lucide-react";
 import type { ToolTrace } from "@/lib/types";
+
+const TOOL_ICONS: Record<string, typeof Wrench> = {
+  search_restaurants: Search,
+  get_menu: BookOpen,
+  add_to_cart: ShoppingCart,
+  view_cart: Eye,
+  preview_order: Receipt,
+  place_order: CheckCircle2,
+  track_order: Truck,
+  cancel_order: XCircle,
+};
 
 export function ToolTraceCard({ trace }: { trace: ToolTrace }) {
   const [expanded, setExpanded] = useState(false);
+  const ToolIcon = TOOL_ICONS[trace.tool] || Wrench;
+
+  const badgeStyles =
+    trace.status === "Error"
+      ? "bg-red-500/15 border-red-500/30 text-red-300"
+      : trace.status === "Running"
+      ? "bg-orange-500/15 border-orange-400/35 text-orange-200"
+      : "bg-emerald-500/12 border-emerald-400/30 text-emerald-200";
 
   return (
-    <div className="rounded-xl bg-night border border-white/10 text-xs overflow-hidden">
+    <div
+      className={`rounded-xl bg-night/80 border text-xs overflow-hidden transition-colors ${
+        trace.status === "Error"
+          ? "border-red-500/30"
+          : trace.status === "Running"
+          ? "border-orange-400/35"
+          : "border-white/10 hover:border-emerald-400/25"
+      }`}
+    >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-white/5 transition-colors text-left"
+        className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-white/[0.04] transition-colors text-left"
       >
         <div className="flex items-center gap-2 min-w-0">
-          {trace.status === "Running" && <Loader2 className="h-3.5 w-3.5 text-orange-400 animate-spin shrink-0" />}
-          {trace.status === "Success" && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
-          {trace.status === "Error" && <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />}
           <span
-            className={`font-medium capitalize shrink-0 ${
+            className={`h-6 w-6 rounded-lg border flex items-center justify-center shrink-0 ${badgeStyles}`}
+          >
+            {trace.status === "Running" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : trace.status === "Error" ? (
+              <XCircle className="h-3.5 w-3.5" />
+            ) : (
+              <ToolIcon className="h-3.5 w-3.5" />
+            )}
+          </span>
+          <span
+            className={`font-semibold capitalize shrink-0 ${
               trace.status === "Error"
                 ? "text-red-300"
                 : trace.status === "Running"
@@ -30,16 +78,24 @@ export function ToolTraceCard({ trace }: { trace: ToolTrace }) {
           >
             {trace.tool.replace(/_/g, " ")}
           </span>
-          <span className="text-zinc-300 truncate">{trace.summary}</span>
+          <span className="text-zinc-400 truncate">{trace.summary}</span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0 text-zinc-500">
-          <span>{trace.status}</span>
-          {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${badgeStyles}`}
+          >
+            {trace.status}
+          </span>
+          {expanded ? (
+            <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 text-zinc-500" />
+          )}
         </div>
       </button>
 
       {expanded && trace.result && (
-        <pre className="px-3 py-2 border-t border-white/10 text-[11px] text-zinc-400 overflow-x-auto max-h-48">
+        <pre className="px-3 py-2.5 border-t border-white/10 bg-black/25 text-[11px] text-zinc-300 font-mono overflow-x-auto max-h-52">
           {JSON.stringify(trace.result, null, 2)}
         </pre>
       )}

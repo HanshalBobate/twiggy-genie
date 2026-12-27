@@ -16,6 +16,10 @@ import {
   Wrench,
 } from "lucide-react";
 
+import { EmptyTraceIllustration } from "@/components/FoodVisuals";
+import { DonutRing, HorizontalBarList } from "@/components/MiniBarChart";
+import { BrandLogo } from "@/components/BrandLogo";
+
 interface Overview {
   total_requests: number;
   successful_requests: number;
@@ -227,18 +231,18 @@ export default function ObservabilityPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-night text-zinc-100 px-4 sm:px-6 py-6 max-w-7xl mx-auto space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <div className="min-h-dvh bg-genie-ambient text-zinc-100 px-4 sm:px-6 py-6 max-w-7xl mx-auto space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <Link
             href="/chat"
-            className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white"
+            className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white transition-colors"
             aria-label="Back to chat"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-white flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
               <Activity className="h-5 w-5 text-orange-400" />
               AI Operations Console
             </h1>
@@ -247,6 +251,12 @@ export default function ObservabilityPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/operations"
+            className="px-3 py-1.5 rounded-xl bg-surface border border-white/10 text-xs text-zinc-200 hover:border-orange-400/35 transition-colors"
+          >
+            Operations
+          </Link>
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
               liveConnected
@@ -254,7 +264,7 @@ export default function ObservabilityPage() {
                 : "bg-white/5 border-white/10 text-zinc-400"
             }`}
           >
-            <Radio className="h-3 w-3" />
+            <Radio className={`h-3 w-3 ${liveConnected ? "animate-pulse" : ""}`} />
             {liveConnected ? "Live" : "Disconnected"}
           </span>
           <select
@@ -271,11 +281,14 @@ export default function ObservabilityPage() {
           <button
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] sm:min-h-[30px] rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-medium text-night"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] sm:min-h-[30px] rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-night transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
+          <div className="hidden xl:block pl-2 border-l border-white/10">
+            <BrandLogo size="sm" />
+          </div>
         </div>
       </header>
 
@@ -290,7 +303,7 @@ export default function ObservabilityPage() {
       ) : (
         <>
           {/* Overview KPIs */}
-          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 animate-fade-up">
             {[
               { label: "Total Requests", value: overview ? String(overview.total_requests) : "—" },
               { label: "Success Rate", value: overview ? `${overview.task_success_rate}%` : "—" },
@@ -298,20 +311,75 @@ export default function ObservabilityPage() {
               { label: "Total Tokens", value: overview ? overview.total_tokens.toLocaleString() : "—" },
               { label: "Guardrail Blocks", value: overview ? String(overview.total_guardrail_blocks) : "—" },
             ].map((card) => (
-              <div key={card.label} className="p-4 rounded-2xl bg-surface border border-white/10">
+              <div key={card.label} className="p-4 rounded-2xl card-elevated">
                 <p className="text-xs text-zinc-400">{card.label}</p>
-                <p className="text-lg font-semibold text-white mt-1 truncate">{card.value}</p>
+                <p className="text-lg font-bold text-white mt-1 truncate">{card.value}</p>
               </div>
             ))}
           </section>
 
+          {/* Visual Performance & Latency Summary (real backend data only) */}
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-5 rounded-2xl card-elevated flex items-center justify-center md:justify-start">
+              <DonutRing
+                percentage={overview && overview.total_requests > 0 ? overview.task_success_rate : null}
+                label="Task Success Rate"
+                sublabel={
+                  overview
+                    ? `${overview.successful_requests} ok · ${overview.failed_requests} failed`
+                    : "Waiting for requests"
+                }
+              />
+            </div>
+
+            <div className="p-5 rounded-2xl card-elevated space-y-2.5">
+              <h2 className="text-sm font-semibold text-white">Latency Percentiles</h2>
+              <HorizontalBarList
+                emptyText="No latency samples recorded yet."
+                items={
+                  overview && overview.avg_latency_ms !== null
+                    ? [
+                        { label: "Avg", value: overview.avg_latency_ms || 0, display: fmtMs(overview.avg_latency_ms) },
+                        { label: "p50", value: overview.p50_latency_ms || 0, display: fmtMs(overview.p50_latency_ms), colorClass: "bg-gradient-to-r from-emerald-500 to-emerald-300" },
+                        { label: "p95", value: overview.p95_latency_ms || 0, display: fmtMs(overview.p95_latency_ms), colorClass: "bg-gradient-to-r from-amber-500 to-orange-300" },
+                        { label: "p99", value: overview.p99_latency_ms || 0, display: fmtMs(overview.p99_latency_ms), colorClass: "bg-gradient-to-r from-purple-500 to-pink-400" },
+                      ]
+                    : []
+                }
+              />
+            </div>
+
+            <div className="p-5 rounded-2xl card-elevated space-y-2.5">
+              <h2 className="text-sm font-semibold text-white">Model vs MCP Latency</h2>
+              <HorizontalBarList
+                emptyText="No model/MCP breakdown yet."
+                items={
+                  overview && (overview.avg_model_latency_ms !== null || overview.avg_mcp_latency_ms !== null)
+                    ? [
+                        { label: "LLM Inference (avg)", value: overview.avg_model_latency_ms || 0, display: fmtMs(overview.avg_model_latency_ms), colorClass: "bg-gradient-to-r from-purple-500 to-violet-300" },
+                        { label: "MCP Tools (avg)", value: overview.avg_mcp_latency_ms || 0, display: fmtMs(overview.avg_mcp_latency_ms), colorClass: "bg-gradient-to-r from-orange-500 to-amber-300" },
+                      ]
+                    : []
+                }
+              />
+            </div>
+          </section>
+
           {/* Tool + Safety Analytics */}
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-white/10 overflow-x-auto">
-              <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <div className="lg:col-span-2 p-5 rounded-2xl card-elevated space-y-4 overflow-x-auto">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-orange-400" />
                 MCP Tool Analytics
               </h2>
+              <HorizontalBarList
+                emptyText="No tool executions recorded yet."
+                items={tools.map((t) => ({
+                  label: t.tool_name,
+                  value: t.execution_count,
+                  display: `${t.execution_count} call${t.execution_count === 1 ? "" : "s"}`,
+                }))}
+              />
               <table className="w-full text-xs text-left min-w-[460px]">
                 <thead className="text-zinc-400 border-b border-white/10">
                   <tr>
@@ -324,7 +392,7 @@ export default function ObservabilityPage() {
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {tools.map((t) => (
-                    <tr key={t.tool_name}>
+                    <tr key={t.tool_name} className="hover:bg-white/[0.02]">
                       <td className="py-2 pr-3 font-mono text-orange-300">{t.tool_name}</td>
                       <td className="py-2 px-2 text-zinc-200">{t.execution_count}</td>
                       <td className="py-2 px-2 text-emerald-300">
@@ -338,26 +406,42 @@ export default function ObservabilityPage() {
               </table>
             </div>
 
-            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-2.5 text-xs">
-              <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <div className="p-5 rounded-2xl card-elevated space-y-3 text-xs">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-orange-400" />
                 Safety Analytics
               </h2>
               {safety ? (
-                [
-                  ["Allergen blocks", safety.allergen_blocks],
-                  ["Dietary blocks", safety.dietary_blocks],
-                  ["Budget blocks", safety.budget_blocks],
-                  ["High-value confirmations", safety.high_value_confirmations],
-                  ["Invalid confirmations", safety.invalid_confirmation_attempts],
-                  ["Auth failures", safety.auth_failures],
-                  ["Prompt-injection blocks", safety.prompt_injection_blocks],
-                ].map(([label, val]) => (
-                  <div key={String(label)} className="flex justify-between py-1 border-b border-white/5">
-                    <span className="text-zinc-400">{label}</span>
-                    <span className="font-semibold text-white">{val}</span>
+                <>
+                  <HorizontalBarList
+                    emptyText="Zero safety interventions recorded."
+                    items={[
+                      { label: "Allergen blocks", value: safety.allergen_blocks, colorClass: "bg-gradient-to-r from-red-500 to-rose-400" },
+                      { label: "Dietary blocks", value: safety.dietary_blocks, colorClass: "bg-gradient-to-r from-emerald-500 to-emerald-300" },
+                      { label: "Budget blocks", value: safety.budget_blocks, colorClass: "bg-gradient-to-r from-amber-500 to-yellow-300" },
+                      { label: "High-value confirmations", value: safety.high_value_confirmations, colorClass: "bg-gradient-to-r from-orange-500 to-amber-300" },
+                      { label: "Invalid confirmations", value: safety.invalid_confirmation_attempts, colorClass: "bg-gradient-to-r from-pink-500 to-rose-300" },
+                      { label: "Auth failures", value: safety.auth_failures, colorClass: "bg-gradient-to-r from-purple-500 to-violet-300" },
+                      { label: "Prompt-injection blocks", value: safety.prompt_injection_blocks, colorClass: "bg-gradient-to-r from-red-600 to-orange-400" },
+                    ]}
+                  />
+                  <div className="pt-2 border-t border-white/10 space-y-1">
+                    {[
+                      ["Allergen blocks", safety.allergen_blocks],
+                      ["Dietary blocks", safety.dietary_blocks],
+                      ["Budget blocks", safety.budget_blocks],
+                      ["High-value confirmations", safety.high_value_confirmations],
+                      ["Invalid confirmations", safety.invalid_confirmation_attempts],
+                      ["Auth failures", safety.auth_failures],
+                      ["Prompt-injection blocks", safety.prompt_injection_blocks],
+                    ].map(([label, val]) => (
+                      <div key={String(label)} className="flex justify-between py-0.5">
+                        <span className="text-zinc-400">{label}</span>
+                        <span className="font-mono font-semibold text-white">{val}</span>
+                      </div>
+                    ))}
                   </div>
-                ))
+                </>
               ) : (
                 <p className="text-zinc-500">No safety data yet.</p>
               )}
@@ -366,7 +450,7 @@ export default function ObservabilityPage() {
 
           {/* Execution Traces + Detail Timeline */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl card-elevated space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-white">
                   Execution Traces ({tracesTotal})
@@ -397,7 +481,10 @@ export default function ObservabilityPage() {
               </div>
 
               {traces.length === 0 ? (
-                <p className="text-xs text-zinc-500 py-8 text-center">No traces recorded yet.</p>
+                <div className="py-8 flex flex-col items-center gap-2 text-center">
+                  <EmptyTraceIllustration className="h-16 w-16 opacity-85" />
+                  <p className="text-xs text-zinc-500">No traces recorded yet.</p>
+                </div>
               ) : (
                 <div className="space-y-2 max-h-[420px] overflow-y-auto">
                   {traces.map((t) => (

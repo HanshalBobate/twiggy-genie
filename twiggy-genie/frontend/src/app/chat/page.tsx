@@ -4,16 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Clock,
+  Flame,
   History,
+  Leaf,
   LogOut,
   Menu,
   MessageSquarePlus,
   Send,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   User as UserIcon,
   X,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { CartPanel } from "@/components/CartPanel";
 import { ToolTraceCard } from "@/components/ToolTraceCard";
 import type {
@@ -26,10 +31,10 @@ import type {
 } from "@/lib/types";
 
 const SUGGESTED_PROMPTS = [
-  "Spicy food under ₹300.",
-  "Find vegetarian meals nearby.",
-  "Something Jain-friendly.",
-  "Food arriving within 30 minutes.",
+  { text: "Spicy food under ₹300.", label: "Budget & spice", icon: Flame },
+  { text: "Find vegetarian meals nearby.", label: "Veg discovery", icon: Leaf },
+  { text: "Something Jain-friendly.", label: "Strict dietary", icon: ShieldCheck },
+  { text: "Food arriving within 30 minutes.", label: "Quick delivery", icon: Clock },
 ];
 
 export default function ChatPage() {
@@ -306,12 +311,11 @@ export default function ChatPage() {
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-surface border-r border-white/10 p-4">
+    <div className="flex flex-col h-full bg-surface/95 border-r border-white/10 p-4">
       <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-orange-400" />
-          <span className="font-semibold text-white">Twiggy Genie</span>
-        </div>
+        <Link href="/" className="hover:opacity-90 transition-opacity">
+          <BrandLogo size="sm" showTagline />
+        </Link>
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
@@ -330,7 +334,7 @@ export default function ChatPage() {
           setPreview(null);
           setMobileNavOpen(false);
         }}
-        className="w-full py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-night text-sm font-medium flex items-center gap-2 mb-4 transition-colors"
+        className="w-full py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-night text-sm font-semibold flex items-center gap-2 mb-4 transition-colors shadow-[0_8px_20px_-10px_rgba(255,178,36,0.7)]"
       >
         <MessageSquarePlus className="h-4 w-4" />
         New conversation
@@ -340,56 +344,62 @@ export default function ChatPage() {
         <p className="text-[11px] uppercase tracking-wider text-zinc-500 px-2 mb-2">
           Recent Chats
         </p>
-        {sessions.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={async () => {
-              const res = await fetch(`/api/proxy/chat/sessions/${s.id}`);
-              if (res.ok) {
-                const detail = await res.json();
-                setSessionId(detail.id);
-                setMessages(
-                  detail.messages.map((m: { id: number; role: "user" | "assistant"; content: string; tool_traces?: ToolTrace[] }) => ({
-                    id: String(m.id),
-                    role: m.role,
-                    content: m.content,
-                    tool_traces: m.tool_traces || [],
-                  }))
-                );
-                setMobileNavOpen(false);
-              }
-            }}
-            className={`w-full text-left px-3 py-2 rounded-lg text-sm truncate transition-colors ${
-              sessionId === s.id
-                ? "bg-white/10 text-white"
-                : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
-            }`}
-          >
-            {s.title || "Untitled conversation"}
-          </button>
-        ))}
+        {sessions.length === 0 ? (
+          <p className="text-xs text-zinc-500 px-2 py-2">No previous conversations yet.</p>
+        ) : (
+          sessions.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={async () => {
+                const res = await fetch(`/api/proxy/chat/sessions/${s.id}`);
+                if (res.ok) {
+                  const detail = await res.json();
+                  setSessionId(detail.id);
+                  setMessages(
+                    detail.messages.map((m: { id: number; role: "user" | "assistant"; content: string; tool_traces?: ToolTrace[] }) => ({
+                      id: String(m.id),
+                      role: m.role,
+                      content: m.content,
+                      tool_traces: m.tool_traces || [],
+                    }))
+                  );
+                  setMobileNavOpen(false);
+                }
+              }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-sm truncate transition-colors ${
+                sessionId === s.id
+                  ? "bg-orange-500/12 border border-orange-400/25 text-white"
+                  : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent"
+              }`}
+            >
+              {s.title || "Untitled conversation"}
+            </button>
+          ))
+        )}
       </div>
 
       <div className="pt-4 border-t border-white/10 space-y-1">
         <Link
           href="/orders"
-          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5 transition-colors"
         >
           <History className="h-4 w-4 text-zinc-400" />
           Order History
         </Link>
         <Link
           href="/profile"
-          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5 transition-colors"
         >
-          <UserIcon className="h-4 w-4 text-zinc-400" />
-          {user?.full_name || user?.email || "Profile"}
+          <span className="h-5 w-5 rounded-full bg-orange-500/20 border border-orange-400/35 text-orange-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+            {(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}
+          </span>
+          <span className="truncate">{user?.full_name || user?.email || "Profile"}</span>
         </Link>
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-red-300"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
         >
           <LogOut className="h-4 w-4" />
           Log out
@@ -399,9 +409,9 @@ export default function ChatPage() {
   );
 
   return (
-    <div className="h-dvh flex flex-col lg:flex-row bg-night overflow-hidden">
+    <div className="h-dvh flex flex-col lg:flex-row bg-genie-ambient overflow-hidden">
       {/* Mobile/Tablet Header */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface">
+      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface/95 backdrop-blur-md">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
@@ -410,10 +420,7 @@ export default function ChatPage() {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-orange-400" />
-          <span className="font-semibold text-sm text-white">Twiggy Genie</span>
-        </div>
+        <BrandLogo size="sm" />
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
@@ -447,39 +454,73 @@ export default function ChatPage() {
       <main className="flex-1 flex flex-col min-w-0 h-full">
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
           {messages.length === 0 && !preview ? (
-            <div className="max-w-2xl mx-auto py-6 sm:py-16">
-              <h1 className="text-4xl sm:text-5xl font-bold text-white mb-3">
-                What are you craving today?
-              </h1>
-              <p className="text-zinc-400 mb-6">
-                Tell Genie what you want. I&apos;ll find the right food, respect your
-                preferences and handle the ordering.
-              </p>
+            <div className="max-w-2xl mx-auto py-4 sm:py-10 space-y-6 animate-fade-up">
+              {/* Atmospheric welcome banner with food imagery */}
+              <div className="relative rounded-3xl overflow-hidden border border-white/10 shadow-2xl">
+                <img
+                  src="/images/hero-feast.jpg"
+                  alt="Indian food spread"
+                  className="w-full h-36 sm:h-48 object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-night via-night/65 to-transparent" aria-hidden="true" />
+                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+                  <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">
+                    What are you craving today?
+                  </h1>
+                  <p className="text-sm text-zinc-300 mt-1.5 max-w-lg">
+                    Tell Genie what you want. I&apos;ll find the right food, respect your
+                    preferences, and handle the ordering.
+                  </p>
+                </div>
+              </div>
+
               {user?.profile && (
-                <p className="mb-6 flex flex-wrap gap-2 text-sm">
-                  <span className="text-zinc-400 py-1">Your saved rules</span>
+                <div className="rounded-2xl card-elevated p-4 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-300 font-medium mr-1">
+                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    Your saved rules
+                  </span>
                   {[
                     user.profile.diet,
                     ...(user.profile.allergens || []).map((a) => `no ${a}`),
                     ...(user.profile.budget_paise ? [`budget ₹${user.profile.budget_paise / 100}`] : []),
+                    ...(user.profile.city ? [user.profile.city] : []),
                   ].map((rule) => (
-                    <Link key={rule} href="/profile" className="rounded-full border border-emerald-300/40 text-emerald-200 px-3 py-1">
+                    <Link
+                      key={rule}
+                      href="/profile"
+                      className="rounded-full bg-emerald-500/10 border border-emerald-300/35 text-emerald-200 px-3 py-1 hover:bg-emerald-500/20 transition-colors"
+                    >
                       {rule}
                     </Link>
                   ))}
-                </p>
+                </div>
               )}
-              <div className="divide-y divide-white/10 border-y border-white/10">
-                {SUGGESTED_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => sendMessage(prompt)}
-                    className="block w-full text-left py-4 px-1 text-zinc-200 hover:text-orange-300 transition-colors"
-                  >
-                    {prompt}
-                  </button>
-                ))}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {SUGGESTED_PROMPTS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.text}
+                      type="button"
+                      onClick={() => sendMessage(item.text)}
+                      className="group text-left p-4 rounded-2xl card-elevated card-interactive flex items-start gap-3"
+                    >
+                      <span className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-400/25 flex items-center justify-center text-orange-300 shrink-0">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[11px] uppercase tracking-wider text-zinc-500 font-medium">
+                          {item.label}
+                        </span>
+                        <span className="block text-sm font-medium text-zinc-100 group-hover:text-orange-200 mt-0.5 transition-colors">
+                          {item.text}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -492,61 +533,87 @@ export default function ChatPage() {
                   }`}
                 >
                   {m.tool_traces && m.tool_traces.length > 0 && (
-                    <div className="w-full space-y-1.5">
+                    <div className="w-full space-y-1.5 pl-0 sm:pl-10">
                       {m.tool_traces.map((t, idx) => (
                         <ToolTraceCard key={`${m.id}-t-${idx}`} trace={t} />
                       ))}
                     </div>
                   )}
-                  <div
-                    className={`px-4 py-3 rounded-2xl break-words text-[15px] leading-relaxed max-w-[90%] sm:max-w-[80%] whitespace-pre-wrap ${
-                      m.role === "user"
-                        ? "rounded-br-sm bg-orange-500 text-night font-medium"
-                        : "rounded-bl-sm bg-surface text-zinc-100"
-                    }`}
-                  >
-                    {m.content || (streaming && m === messages[messages.length - 1] ? <span role="status" className="animate-pulse text-zinc-400">Genie is working on it…</span> : "No reply received.")}
+                  <div className={`flex items-end gap-2.5 max-w-[92%] sm:max-w-[82%] ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+                    {m.role === "assistant" ? (
+                      <span
+                        className="hidden sm:flex h-7 w-7 rounded-lg bg-orange-500/15 border border-orange-400/30 items-center justify-center text-orange-300 shrink-0 mb-0.5"
+                        aria-hidden="true"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                    ) : (
+                      <span
+                        className="hidden sm:flex h-7 w-7 rounded-lg bg-white/10 border border-white/15 items-center justify-center text-zinc-300 text-[11px] font-bold shrink-0 mb-0.5"
+                        aria-hidden="true"
+                      >
+                        <UserIcon className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <div
+                      className={`px-4 py-3 rounded-2xl break-words text-[15px] leading-relaxed whitespace-pre-wrap ${
+                        m.role === "user"
+                          ? "rounded-br-sm bg-orange-500 text-night font-medium shadow-[0_8px_20px_-10px_rgba(255,178,36,0.55)]"
+                          : "rounded-bl-sm card-elevated text-zinc-100"
+                      }`}
+                    >
+                      {m.content || (streaming && m === messages[messages.length - 1] ? <span role="status" className="animate-pulse text-zinc-400">Genie is working on it…</span> : "No reply received.")}
+                    </div>
                   </div>
                 </div>
               ))}
 
               {preview && (
-                <div className="p-5 rounded-2xl bg-surface border border-orange-500/40 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-white">Order Confirmation</h3>
-                    <span className="text-xs text-orange-300">
-                      Estimated {preview.estimated_delivery_minutes} mins
+                <div className="p-5 rounded-2xl card-elevated border border-orange-400/40 space-y-4 shadow-[0_16px_40px_-16px_rgba(255,178,36,0.28)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="h-8 w-8 rounded-lg bg-orange-500/15 border border-orange-400/30 flex items-center justify-center text-orange-300">
+                        <ShieldCheck className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h3 className="font-semibold text-white leading-tight">Order Confirmation</h3>
+                        <p className="text-[11px] text-emerald-300">Guardrails verified on server</p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-500/12 border border-orange-400/25 text-xs text-orange-200">
+                      <Clock className="h-3 w-3" />
+                      Est. {preview.estimated_delivery_minutes} mins
                     </span>
                   </div>
-                  <div className="text-sm text-zinc-300 space-y-1">
-                    <p className="font-medium text-white">{preview.restaurant.name}</p>
+                  <div className="text-sm text-zinc-300 space-y-1.5 bg-night/60 rounded-xl p-3.5 border border-white/5">
+                    <p className="font-semibold text-white mb-2">{preview.restaurant.name}</p>
                     {preview.items.map((it) => {
                       const lineTotalPaise =
                         typeof it.line_total_paise === "number"
                           ? it.line_total_paise
                           : it.unit_price_paise * it.quantity;
                       return (
-                        <div key={it.id ?? it.dish_id} className="flex justify-between text-xs text-zinc-400">
+                        <div key={it.id ?? it.dish_id} className="flex justify-between text-xs text-zinc-300">
                           <span>
-                            {it.quantity}x {it.dish_name}
+                            <span className="text-orange-300 font-semibold">{it.quantity}×</span> {it.dish_name}
                           </span>
-                          <span>₹{(lineTotalPaise / 100).toFixed(2)}</span>
+                          <span className="font-mono">₹{(lineTotalPaise / 100).toFixed(2)}</span>
                         </div>
                       );
                     })}
                   </div>
-                  <div className="border-t border-white/10 pt-3 text-xs space-y-1">
+                  <div className="border-t border-dashed border-white/15 pt-3 text-xs space-y-1.5">
                     <div className="flex justify-between text-zinc-400">
                       <span>Subtotal</span>
-                      <span>₹{(preview.subtotal_paise / 100).toFixed(2)}</span>
+                      <span className="font-mono">₹{(preview.subtotal_paise / 100).toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-zinc-400">
                       <span>Delivery fee</span>
-                      <span>₹{(preview.delivery_fee_paise / 100).toFixed(2)}</span>
+                      <span className="font-mono">₹{(preview.delivery_fee_paise / 100).toFixed(2)}</span>
                     </div>
-                    <div className="flex justify-between text-sm font-semibold text-white pt-1">
+                    <div className="flex justify-between text-base font-bold text-white pt-1.5">
                       <span>Total</span>
-                      <span>₹{(preview.total_paise / 100).toFixed(2)}</span>
+                      <span className="font-mono text-orange-300">₹{(preview.total_paise / 100).toFixed(2)}</span>
                     </div>
                   </div>
                   {preview.warnings.length > 0 && (

@@ -24,7 +24,7 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.detail || "Invalid email or password");
+        setError(typeof data.detail === "string" ? data.detail : "Invalid email or password");
         return;
       }
       router.push("/chat");
@@ -37,8 +37,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#0b0c10]">
-      <div className="w-full max-w-md p-6 sm:p-8 rounded-2xl bg-[#13151b] border border-white/10">
+    <div className="min-h-dvh flex items-center justify-center px-4 bg-night">
+      <div className="w-full max-w-md p-6 sm:p-8 rounded-2xl bg-surface border border-white/10">
         <div className="flex items-center gap-2.5 mb-6">
           <div className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400">
             <Sparkles className="h-5 w-5" />
@@ -50,7 +50,7 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300">
+          <div role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300">
             {error}
           </div>
         )}
@@ -66,7 +66,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0c10] border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-night border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
               placeholder="you@example.com"
             />
           </div>
@@ -81,7 +81,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0c10] border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-night border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
               placeholder="••••••••"
             />
           </div>
@@ -89,7 +89,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-medium flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-night font-medium flex items-center justify-center gap-2 transition-colors"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Log in

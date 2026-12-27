@@ -1,0 +1,97 @@
+{
+  "audit": "Operation Titanium — Claude Frontend Forensic Audit",
+  "compared": {
+    "original": "twiggy-genie/frontend",
+    "polished": "twiggy-genie/frontend_polished"
+  },
+  "file_inventory": {
+    "original_files": 28,
+    "polished_files": 28,
+    "skipped_generated_dirs_original": [".next", "node_modules"],
+    "skipped_generated_dirs_polished": [],
+    "identical": 15,
+    "eol_only": 0,
+    "modified": 13,
+    "added_in_polished": 0,
+    "missing_from_polished": 0,
+    "renamed_or_moved": 0,
+    "potentially_obsolete": 0
+  },
+  "static_parity": {
+    "env_vars_diff": { "added": [], "removed": [], "total": 2 },
+    "api_fetch_diff": { "added": [], "removed": [], "total": 25 },
+    "imports_diff": { "added": [], "removed": [], "total": 11 },
+    "href_links_diff": { "added": [], "removed": [], "total": 5 },
+    "leftover_old_hex": 0,
+    "leftover_h_screen": 0,
+    "leftover_orange_white_cta": 0,
+    "dangerously_set_inner_html": 0,
+    "empty_classname_hits": 3
+  },
+  "contrast_checks": {
+    "original_cta_white_on_f97316": { "ratio": 2.80, "grade": "FAIL" },
+    "polished_cta_170f1f_on_ffb224": { "ratio": 10.36, "grade": "AAA" },
+    "original_zinc500_on_13151b": { "ratio": 3.78, "grade": "AA-Large" },
+    "polished_zinc500_on_22172c": { "ratio": 4.81, "grade": "AA" },
+    "polished_zinc600_on_22172c_decorative_only": { "ratio": 2.76, "grade": "FAIL" }
+  },
+  "builds": {
+    "original": {
+      "npm_ci_exit": 0,
+      "npm_ci_seconds": 31.8,
+      "packages": 367,
+      "typecheck_exit": 0,
+      "build_exit": 0,
+      "build_seconds": 8.8,
+      "lint_exit": 1,
+      "lint_cause": "pre_existing_next16_removed_next_lint"
+    },
+    "polished": {
+      "npm_ci_exit": 0,
+      "npm_ci_seconds": 29.1,
+      "packages": 367,
+      "typecheck_exit": 0,
+      "build_exit": 0,
+      "build_seconds": 9.0,
+      "lint_exit": 1,
+      "lint_cause": "pre_existing_next16_removed_next_lint"
+    }
+  },
+  "responsive_audit_polished": {
+    "tool": "Playwright Chromium (channel=chrome)",
+    "viewports_tested": [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920],
+    "routes_tested": ["/", "/login", "/signup", "/chat", "/orders", "/orders/42", "/profile", "/admin/observability", "/admin/operations"],
+    "total_checks": 81,
+    "overflows": 0,
+    "page_errors": 0,
+    "loaded_body_font": "Figtree",
+    "loaded_display_font": "Bricolage Grotesque",
+    "interactions": {
+      "landing_mobile_summary_visible": true,
+      "landing_mobile_menu_opens": true,
+      "landing_mobile_menu_closes_on_escape": false,
+      "landing_mobile_menu_closes_on_second_click": true,
+      "chat_mobile_nav_opens": true,
+      "chat_mobile_cart_opens": true,
+      "chat_mobile_cart_btn_text": true
+    },
+    "live_backend_e2e_polished": "UNVERIFIED_MOCKED_ROUTES_USED"
+  },
+  "merge_classification_counts": {
+    "safe_to_merge": 8,
+    "merge_with_modifications": 5,
+    "must_preserve_original": 15,
+    "must_fix_before_merge": 0,
+    "investigate_further": 0,
+    "total": 28
+  },
+  "findings": [
+    { "severity": "MEDIUM", "file": "src/app/globals.css", "issue": "Global unlayered `input, select, textarea { font-size: 16px !important; min-height: 44px; }` inflates desktop `/admin/observability` selects to 44px (vs 28px Refresh button) and clips `Search trace/session` placeholder at w-40 (`Search trace/se`)." },
+    { "severity": "LOW-MEDIUM", "file": "src/app/chat/page.tsx", "issue": "`handleConfirmOrder` adds `placing` double-submit lock without `try/catch`, so a thrown network error leaves Confirm disabled forever." },
+    { "severity": "LOW", "file": "src/app/page.tsx", "issue": "Native `<details>` mobile menu does not close on Escape key; 3 empty `className=\"\"` attributes." },
+    { "severity": "LOW", "file": "src/components/ToolTraceCard.tsx", "issue": "Tool name color hardcoded `text-emerald-200` even when `status === 'Error'`." },
+    { "severity": "PRE-EXISTING", "file": "package.json", "issue": "`next lint` fails under Next.js 16.5.3 in both directories (missing `eslint.config.*`)." }
+  ],
+  "verdict": "SAFE_TO_INTEGRATE_WITH_MINOR_FIXES",
+  "estimated_repair_effort": "15-30 minutes (~15 lines across 4-5 files) + 1 temp-DB live E2E smoke test"
+}

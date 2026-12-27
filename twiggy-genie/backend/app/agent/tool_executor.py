@@ -1,9 +1,19 @@
+import hashlib
+import hmac
 import json
 from typing import Any
 
 import httpx
 
 from app.config import settings
+
+
+def compute_internal_agent_marker() -> str:
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        b"twiggy-internal-mcp-agent-v1",
+        hashlib.sha256,
+    ).hexdigest()
 
 
 class MCPClientError(Exception):
@@ -38,6 +48,7 @@ class MCPToolExecutor:
             headers["Mcp-Session-Id"] = self._session_id
         if self.trace_id:
             headers["X-Trace-Id"] = self.trace_id
+            headers["X-Internal-Agent-Token"] = compute_internal_agent_marker()
         return headers
 
     def _ensure_client(self) -> httpx.AsyncClient:
@@ -111,14 +122,26 @@ class MCPToolExecutor:
         )
         data = resp.json()
         if "error" in data:
-            return {"error": data["error"].get("message", "MCP tool error")}
-        content = data.get("result", {}).get("content", [])
+            return {
+                "error": data["error"].get("message", "MCP tool error"),
+                "mcp_is_error": True,
+            }
+        result_obj = data.get("result", {})
+        is_error = bool(result_obj.get("isError", False))
+        content = result_obj.get("content", [])
         if not content:
-            return {}
+            return {"error": "MCP tool returned an error with no details.", "mcp_is_error": True} if is_error else {}
         text = content[0].get("text", "{}")
         try:
-            return json.loads(text)
+            parsed = json.loads(text)
+            if is_error:
+                if isinstance(parsed, dict) and "error" in parsed:
+                    return {**parsed, "mcp_is_error": True}
+                return {"error": str(parsed), "mcp_is_error": True}
+            return parsed if isinstance(parsed, dict) else {"value": parsed}
         except json.JSONDecodeError:
+            if is_error:
+                return {"error": text.strip() or "MCP tool returned an error.", "mcp_is_error": True}
             return {"raw": text}
 
     async def close(self) -> None:

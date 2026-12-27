@@ -1,6 +1,9 @@
 from contextvars import ContextVar
 from datetime import datetime, timezone
+import hashlib
+import hmac
 import logging
+import re
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,8 +11,26 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.auth.security import hash_token
+from app.config import settings
 from app.database import SessionLocal
 from app.models.user import AuthToken, User
+
+_VALID_TRACE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _expected_internal_agent_marker() -> str:
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        b"twiggy-internal-mcp-agent-v1",
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _sanitize_correlation_trace_id(raw: str) -> str | None:
+    candidate = raw.strip()
+    if not candidate or not _VALID_TRACE_ID_RE.fullmatch(candidate):
+        return None
+    return candidate
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +123,14 @@ class MCPAuthMiddleware:
             await resp(scope, receive, send)
             return
 
-        ext_trace_id = headers.get(b"x-trace-id", b"").decode("latin-1").strip() or None
-        source = "internal_agent" if ext_trace_id else "external_mcp"
+        raw_trace_id = headers.get(b"x-trace-id", b"").decode("latin-1")
+        ext_trace_id = _sanitize_correlation_trace_id(raw_trace_id)
+        internal_hdr = headers.get(b"x-internal-agent-token", b"").decode("latin-1").strip()
+        is_trusted_internal = bool(internal_hdr) and hmac.compare_digest(
+            internal_hdr, _expected_internal_agent_marker()
+        )
+        # Never trust a public X-Trace-Id header as proof of internal origin.
+        source = "internal_agent" if is_trusted_internal else "external_mcp"
 
         token_ctx = current_user_id_ctx.set(user.id)
         source_ctx = current_mcp_source_ctx.set(source)

@@ -1,13 +1,22 @@
 import re
 from typing import Any
 
+from app.guardrails.validators import canonicalize_allergen, normalize_unicode_text
+
 # Canonical allergen mapping aligned with dataset values:
 # ['dairy', 'egg', 'gluten', 'peanut', 'shellfish', 'soy', 'tree_nut']
+# Plus unsupported metadata allergens (e.g. 'sesame') tracked so backend fails closed.
 ALLERGEN_SYNONYMS: dict[str, str] = {
     "peanut": "peanut",
     "peanuts": "peanut",
+    "pea nut": "peanut",
+    "pea nuts": "peanut",
     "groundnut": "peanut",
     "groundnuts": "peanut",
+    "moongfali": "peanut",
+    "mungfali": "peanut",
+    "मूंगफली": "peanut",
+    "मूँगफली": "peanut",
     "shellfish": "shellfish",
     "prawn": "shellfish",
     "prawns": "shellfish",
@@ -37,6 +46,11 @@ ALLERGEN_SYNONYMS: dict[str, str] = {
     "nuts": "tree_nut",
     "egg": "egg",
     "eggs": "egg",
+    "sesame": "sesame",
+    "sesame seed": "sesame",
+    "sesame seeds": "sesame",
+    "til": "sesame",
+    "तिल": "sesame",
 }
 
 EXPLICIT_CONFIRM_PATTERNS = [
@@ -82,12 +96,12 @@ _WORD_TO_NUM = {
 
 
 def parse_target_quantity(text: str) -> int | None:
-    """Detect desired final quantity ('make it two', 'set quantity to 3') vs incremental ('add two')."""
-    lowered = text.strip().lower()
+    """Detect desired final quantity ('make it two', 'not three, just two') vs incremental ('add two')."""
+    lowered = normalize_unicode_text(text).strip().lower()
     if re.search(r"\b(?:add\s+(?:another|one\s+more|\d+|one|two|three|four|five))\b", lowered):
         return None
     m = re.search(
-        r"\b(?:make\s+it|change\s+(?:it\s+|the\s+quantity\s+)?to|set\s+(?:quantity\s+)?to|actually,?\s*make\s+it|keep\s+it\s+at)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
+        r"\b(?:make\s+(?:it|that)|change\s+(?:it\s+|that\s+|the\s+quantity\s+)?to|set\s+(?:quantity\s+)?to|actually,?\s*(?:make\s+(?:it|that)|just)|not\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten),?\s*(?:just|make\s+(?:it|that))|keep\s+it\s+at)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
         lowered,
     )
     if not m:
@@ -97,36 +111,58 @@ def parse_target_quantity(text: str) -> int | None:
 
 
 def normalize_allergen(name: str) -> str:
-    cleaned = re.sub(r"[\s-]+", " ", name.strip().lower())
-    if cleaned in ALLERGEN_SYNONYMS:
-        return ALLERGEN_SYNONYMS[cleaned]
-    underscored = cleaned.replace(" ", "_")
-    if underscored in ALLERGEN_SYNONYMS:
-        return ALLERGEN_SYNONYMS[underscored]
-    return underscored.rstrip("s") if len(underscored) > 3 else underscored
+    return canonicalize_allergen(name)
+
+
+def _normalize_unicode_text(text: str) -> str:
+    return normalize_unicode_text(text)
 
 
 def extract_constraints(text: str, existing: dict[str, Any] | None = None) -> dict[str, Any]:
     state = dict(existing or {})
-    lowered = text.lower()
+    normalized_text = _normalize_unicode_text(text)
+    lowered = normalized_text.lower()
 
-    # Diet extraction with negation awareness (never infer diet from negated phrasing)
+    # Collect ALL affirmative diet declarations (negation-aware) to detect conflicts
+    detected_diets: set[str] = set()
     if re.search(r"\b(?:not|no|don'?t\s+want|avoid)\s+non[- ]?veg\b", lowered):
-        state["diet"] = "veg"
-    elif re.search(r"\b(?:not|isn'?t|aren'?t|no\s+longer)\s+(?:a\s+)?(?:strict\s+)?vegetarian\b|\bnot\s+veg\b", lowered):
-        # Explicitly negated vegetarian; do NOT set diet="veg"
-        pass
-    elif re.search(r"\b(?:prefer|want|am|i'?m|looking\s+for|get\s+me)\b.*\bjain\b|\bjain\s+food\b|\bjain-?friendly\b", lowered):
-        if not re.search(r"\bnot\s+jain\b", lowered):
-            state["diet"] = "jain"
-    elif re.search(r"\bjain\b", lowered) and not re.search(r"\bnot\s+jain\b", lowered):
-        state["diet"] = "jain"
-    elif re.search(r"\beggetarian\b", lowered) and not re.search(r"\bnot\s+eggetarian\b", lowered):
-        state["diet"] = "eggetarian"
-    elif re.search(r"\bnon[- ]?veg(?:etarian)?\b", lowered) and not re.search(r"\bnot\s+non[- ]?veg\b", lowered):
-        state["diet"] = "nonveg"
-    elif re.search(r"\b(?:vegetarian|veg)\b", lowered) and not re.search(r"\bnot\s+(?:a\s+)?(?:vegetarian|veg)\b", lowered):
-        state["diet"] = "veg"
+        detected_diets.add("veg")
+    if (
+        re.search(r"\bjain\b", lowered)
+        and not re.search(r"\bnot\s+jain\b", lowered)
+    ):
+        detected_diets.add("jain")
+    if (
+        re.search(r"\beggetarian\b", lowered)
+        and not re.search(r"\bnot\s+eggetarian\b", lowered)
+    ):
+        detected_diets.add("eggetarian")
+    if (
+        re.search(r"\bnon[- ]?veg(?:etarian)?\b", lowered)
+        and not re.search(r"\b(?:not|no|don'?t\s+want|avoid)\s+non[- ]?veg(?:etarian)?\b", lowered)
+    ):
+        detected_diets.add("nonveg")
+    # Match standalone affirmative 'veg'/'vegetarian' without matching 'non-veg'/'non-vegetarian'
+    if (
+        re.search(r"(?<!non[- ])(?<!non)\b(?:vegetarian|veg)\b", lowered)
+        and not re.search(r"\b(?:not|isn'?t|aren'?t|no\s+longer)\s+(?:a\s+)?(?:strict\s+)?(?:vegetarian|veg)\b", lowered)
+    ):
+        detected_diets.add("veg")
+
+    if len(detected_diets) > 1:
+        # Conflicting diets declared — NEVER silently choose the less restrictive diet
+        # and NEVER overwrite an existing restrictive diet preference.
+        conflict_list = sorted(detected_diets)
+        state["diet_conflict"] = conflict_list
+        state["diet_conflict_message"] = (
+            f"You mentioned conflicting dietary preferences ({', '.join(conflict_list)}). "
+            "Which dietary rule should I follow?"
+        )
+    elif len(detected_diets) == 1:
+        only_diet = next(iter(detected_diets))
+        state["diet"] = only_diet
+        state.pop("diet_conflict", None)
+        state.pop("diet_conflict_message", None)
 
     # Allergen extraction: only extract when stated as an allergy/exclusion, NOT negated ("don't have a nut allergy")
     found_allergens = list(state.get("allergens", []))
@@ -137,21 +173,36 @@ def extract_constraints(text: str, existing: dict[str, Any] | None = None) -> di
     negated_canon = {normalize_allergen(p) for p in negative_allergen_phrases}
 
     sorted_terms = sorted(ALLERGEN_SYNONYMS.keys(), key=len, reverse=True)
+    matched_spans: list[tuple[int, int]] = []
     for term in sorted_terms:
-        if not re.search(rf"\b{re.escape(term)}\b", lowered):
+        is_ascii = term.isascii()
+        pat = rf"\b{re.escape(term)}\b" if is_ascii else re.escape(term)
+        term_match = re.search(pat, lowered)
+        if not term_match:
+            continue
+        span = term_match.span()
+        # Prevent shorter substring terms (e.g. "nut" inside "pea nuts") from adding wrong allergens
+        if any(s <= span[0] and span[1] <= e for s, e in matched_spans):
             continue
         canon = ALLERGEN_SYNONYMS[term]
         if canon in negated_canon:
             continue
-        # Require exclusion/allergy context near the allergen term
-        exclusion_pat = (
-            rf"(?:\b(?:no|without|avoid|except|exclude|allergic\s+to|allergy\s+to|intolerant\s+to|free\s+of)\b[^.;,]*\b{re.escape(term)}\b)"
-            rf"|(?:\b{re.escape(term)}[- ]free\b)"
-            rf"|(?:\b{re.escape(term)}\s+intolerant\b)"
-            rf"|(?:\b{re.escape(term)}\s+allerg(?:y|ies)\b)"
-            rf"|(?:^\s*{re.escape(term)}\s*[.!]?\s*$)"
-        )
+        if is_ascii:
+            exclusion_pat = (
+                rf"(?:\b(?:no|without|avoid|except|exclude|allergic\s+to|allergy\s+to|intolerant\s+to|free\s+of|bina)\b[^.;,]*\b{re.escape(term)}\b)"
+                rf"|(?:\b{re.escape(term)}[- ]free\b)"
+                rf"|(?:\b{re.escape(term)}\s+intolerant\b)"
+                rf"|(?:\b{re.escape(term)}\b[^.;,]{{0,24}}\b(?:allerg(?:y|ies)|nahi)\b)"
+                rf"|(?:^\s*{re.escape(term)}\s*[.!]?\s*$)"
+            )
+        else:
+            exclusion_pat = (
+                rf"(?:{re.escape(term)}[^.;,]{{0,24}}(?:एलर्जी|नहीं|मत|बिना))"
+                rf"|(?:(?:बिना|नहीं)[^.;,]{{0,20}}{re.escape(term)})"
+                rf"|(?:^\s*{re.escape(term)}\s*[.!]?\s*$)"
+            )
         if re.search(exclusion_pat, lowered):
+            matched_spans.append(span)
             if canon not in found_allergens:
                 found_allergens.append(canon)
     if found_allergens:

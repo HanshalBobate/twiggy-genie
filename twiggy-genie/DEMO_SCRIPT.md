@@ -8,7 +8,8 @@
 - Python venv ready (`twiggy-genie\backend\.venv`), frontend built (`twiggy-genie\frontend\.next`).
 - Copy the live DB to a disposable temp path:
   ```powershell
-  $proj = "c:\Users\bobat\OneDrive\Desktop\Hackathon\India AI Open\twiggy-genie"
+  # Run from the repository root
+  $proj = (Resolve-Path ".\twiggy-genie").Path
   $demoDb = Join-Path $env:TEMP "twiggy_demo.db"
   Copy-Item "$proj\twiggy_genie.db" $demoDb -Force
   ```

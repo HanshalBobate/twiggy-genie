@@ -8,18 +8,27 @@ export function ToolTraceCard({ trace }: { trace: ToolTrace }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="rounded-xl bg-[#0b0c10] border border-white/10 text-xs overflow-hidden">
+    <div className="rounded-xl bg-night border border-white/10 text-xs overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
         className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-white/5 transition-colors text-left"
       >
         <div className="flex items-center gap-2 min-w-0">
           {trace.status === "Running" && <Loader2 className="h-3.5 w-3.5 text-orange-400 animate-spin shrink-0" />}
           {trace.status === "Success" && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
           {trace.status === "Error" && <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />}
-          <span className="font-mono text-[11px] uppercase tracking-wider text-orange-300 shrink-0">
-            [{trace.tool}]
+          <span
+            className={`font-medium capitalize shrink-0 ${
+              trace.status === "Error"
+                ? "text-red-300"
+                : trace.status === "Running"
+                ? "text-orange-300"
+                : "text-emerald-200"
+            }`}
+          >
+            {trace.tool.replace(/_/g, " ")}
           </span>
           <span className="text-zinc-300 truncate">{trace.summary}</span>
         </div>

@@ -46,6 +46,7 @@ export default function ChatPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [placing, setPlacing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, preview]);
+  }, [messages, preview, actionError]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -98,6 +99,7 @@ export default function ChatPage() {
     if (!trimmed || streaming) return;
 
     setInput("");
+    setActionError(null);
     setStreaming(true);
     const userMsgId = `u-${Date.now()}`;
     const assistantMsgId = `a-${Date.now()}`;
@@ -123,7 +125,7 @@ export default function ChatPage() {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantMsgId
-              ? { ...m, content: "Sorry, I could not reach Genie right now." }
+              ? { ...m, content: "Genie could not be reached. Send your message again." }
               : m
           )
         );
@@ -197,10 +199,11 @@ export default function ChatPage() {
       }
       await loadSessions();
     } catch {
+      await loadCart().catch(() => {});
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
-            ? { ...m, content: "Connection interrupted. Please try again." }
+            ? { ...m, content: `${m.content}${m.content ? "\n\n" : ""}Connection interrupted. Check your cart before retrying.` }
             : m
         )
       );
@@ -210,22 +213,46 @@ export default function ChatPage() {
   }
 
   async function handleUpdateQty(itemId: number, quantity: number) {
-    const res = await fetch(`/api/proxy/cart/items/${itemId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quantity }),
-    });
-    if (res.ok) {
-      setCart(await res.json());
-      setPreview(null);
+    try {
+      const res = await fetch(`/api/proxy/cart/items/${itemId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quantity }),
+      });
+      if (res.ok) {
+        setCart(await res.json());
+        setPreview(null);
+        setActionError(null);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(
+          typeof err.detail === "string"
+            ? err.detail
+            : "Could not update your cart. Try again."
+        );
+      }
+    } catch {
+      setActionError("Network error while updating your cart. Please check your cart.");
     }
   }
 
   async function handleRemoveItem(itemId: number) {
-    const res = await fetch(`/api/proxy/cart/items/${itemId}`, { method: "DELETE" });
-    if (res.ok) {
-      setCart(await res.json());
-      setPreview(null);
+    try {
+      const res = await fetch(`/api/proxy/cart/items/${itemId}`, { method: "DELETE" });
+      if (res.ok) {
+        setCart(await res.json());
+        setPreview(null);
+        setActionError(null);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(
+          typeof err.detail === "string"
+            ? err.detail
+            : "Could not update your cart. Try again."
+        );
+      }
+    } catch {
+      setActionError("Network error while removing item from your cart.");
     }
   }
 
@@ -233,40 +260,53 @@ export default function ChatPage() {
     const res = await fetch("/api/proxy/orders/preview", { method: "POST" });
     if (res.ok) {
       setPreview(await res.json());
+      setActionError(null);
+      setMobileCartOpen(false);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      setActionError(typeof err.detail === "string" ? err.detail : "Could not preview your order.");
       setMobileCartOpen(false);
     }
   }
 
   async function handleConfirmOrder() {
-    if (!preview) return;
+    if (!preview || placing) return;
     setActionError(null);
     const isHighValue = preview.total_paise > 200000;
     if (isHighValue && !highValueAck) {
       setActionError("Please check the high-value order approval box before confirming.");
       return;
     }
-    const res = await fetch("/api/proxy/orders/place", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        confirmation_id: preview.confirmation_id,
-        confirm_high_value: isHighValue ? highValueAck : false,
-      }),
-    });
-    if (res.ok) {
-      const order = await res.json();
-      setPreview(null);
-      setHighValueAck(false);
-      await loadCart();
-      router.push(`/orders/${order.id}`);
-    } else {
-      const err = await res.json().catch(() => ({ detail: "Could not place order." }));
-      setActionError(err.detail || "Could not place order.");
+    setPlacing(true);
+    try {
+      const res = await fetch("/api/proxy/orders/place", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmation_id: preview.confirmation_id,
+          confirm_high_value: isHighValue ? highValueAck : false,
+        }),
+      });
+      if (res.ok) {
+        const order = await res.json();
+        setPreview(null);
+        setHighValueAck(false);
+        await loadCart();
+        router.push(`/orders/${order.id}`);
+        return;
+      } else {
+        const err = await res.json().catch(() => ({ detail: "Could not place order." }));
+        setActionError(typeof err.detail === "string" ? err.detail : "Could not place order.");
+        setPlacing(false);
+      }
+    } catch {
+      setActionError("Network error while placing your order. Check Order History before retrying.");
+      setPlacing(false);
     }
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#13151b] border-r border-white/10 p-4">
+    <div className="flex flex-col h-full bg-surface border-r border-white/10 p-4">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-orange-400" />
@@ -290,7 +330,7 @@ export default function ChatPage() {
           setPreview(null);
           setMobileNavOpen(false);
         }}
-        className="w-full py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium flex items-center gap-2 mb-4 transition-colors"
+        className="w-full py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-night text-sm font-medium flex items-center gap-2 mb-4 transition-colors"
       >
         <MessageSquarePlus className="h-4 w-4" />
         New conversation
@@ -359,9 +399,9 @@ export default function ChatPage() {
   );
 
   return (
-    <div className="h-screen flex flex-col lg:flex-row bg-[#0b0c10] overflow-hidden">
+    <div className="h-dvh flex flex-col lg:flex-row bg-night overflow-hidden">
       {/* Mobile/Tablet Header */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#13151b]">
+      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
@@ -382,7 +422,7 @@ export default function ChatPage() {
         >
           <ShoppingBag className="h-5 w-5" />
           {(cart?.items?.length ?? 0) > 0 && (
-            <span className="absolute top-1 right-1 h-4 w-4 rounded-full bg-orange-500 text-[10px] font-bold flex items-center justify-center text-white">
+            <span className="absolute top-1 right-1 h-4 w-4 rounded-full bg-orange-500 text-[10px] font-bold flex items-center justify-center text-night">
               {cart?.items.length}
             </span>
           )}
@@ -406,25 +446,36 @@ export default function ChatPage() {
       {/* Center Conversation */}
       <main className="flex-1 flex flex-col min-w-0 h-full">
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
-          {messages.length === 0 ? (
-            <div className="max-w-xl mx-auto text-center py-12">
-              <div className="h-12 w-12 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 mx-auto mb-4">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-white mb-2">
+          {messages.length === 0 && !preview ? (
+            <div className="max-w-2xl mx-auto py-6 sm:py-16">
+              <h1 className="text-4xl sm:text-5xl font-bold text-white mb-3">
                 What are you craving today?
               </h1>
-              <p className="text-sm text-zinc-400 mb-8">
+              <p className="text-zinc-400 mb-6">
                 Tell Genie what you want. I&apos;ll find the right food, respect your
                 preferences and handle the ordering.
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+              {user?.profile && (
+                <p className="mb-6 flex flex-wrap gap-2 text-sm">
+                  <span className="text-zinc-400 py-1">Your saved rules</span>
+                  {[
+                    user.profile.diet,
+                    ...(user.profile.allergens || []).map((a) => `no ${a}`),
+                    ...(user.profile.budget_paise ? [`budget ₹${user.profile.budget_paise / 100}`] : []),
+                  ].map((rule) => (
+                    <Link key={rule} href="/profile" className="rounded-full border border-emerald-300/40 text-emerald-200 px-3 py-1">
+                      {rule}
+                    </Link>
+                  ))}
+                </p>
+              )}
+              <div className="divide-y divide-white/10 border-y border-white/10">
                 {SUGGESTED_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => sendMessage(prompt)}
-                    className="p-3.5 rounded-xl bg-[#13151b] hover:bg-[#1a1d26] border border-white/10 text-sm text-zinc-200 transition-colors"
+                    className="block w-full text-left py-4 px-1 text-zinc-200 hover:text-orange-300 transition-colors"
                   >
                     {prompt}
                   </button>
@@ -448,23 +499,23 @@ export default function ChatPage() {
                     </div>
                   )}
                   <div
-                    className={`px-4 py-3 rounded-2xl text-sm leading-relaxed max-w-[90%] sm:max-w-[80%] whitespace-pre-wrap ${
+                    className={`px-4 py-3 rounded-2xl break-words text-[15px] leading-relaxed max-w-[90%] sm:max-w-[80%] whitespace-pre-wrap ${
                       m.role === "user"
-                        ? "bg-orange-500 text-white"
-                        : "bg-[#13151b] border border-white/10 text-zinc-100"
+                        ? "rounded-br-sm bg-orange-500 text-night font-medium"
+                        : "rounded-bl-sm bg-surface text-zinc-100"
                     }`}
                   >
-                    {m.content || (streaming ? "Genie is thinking..." : "")}
+                    {m.content || (streaming && m === messages[messages.length - 1] ? <span role="status" className="animate-pulse text-zinc-400">Genie is working on it…</span> : "No reply received.")}
                   </div>
                 </div>
               ))}
 
               {preview && (
-                <div className="p-5 rounded-2xl bg-[#13151b] border border-orange-500/40 space-y-4">
+                <div className="p-5 rounded-2xl bg-surface border border-orange-500/40 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-white">Order Confirmation</h3>
                     <span className="text-xs text-orange-300">
-                      ETA ~{preview.estimated_delivery_minutes} mins
+                      Estimated {preview.estimated_delivery_minutes} mins
                     </span>
                   </div>
                   <div className="text-sm text-zinc-300 space-y-1">
@@ -526,9 +577,10 @@ export default function ChatPage() {
                     <button
                       type="button"
                       onClick={handleConfirmOrder}
-                      className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium"
+                      disabled={placing}
+                      className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-night text-sm font-medium"
                     >
-                      Confirm Order
+                      {placing ? "Placing order…" : "Confirm order"}
                     </button>
                     <button
                       type="button"
@@ -549,13 +601,21 @@ export default function ChatPage() {
           )}
         </div>
 
+        {actionError && !preview && (
+          <div className="px-3 sm:px-4 pt-2 bg-night">
+            <p role="alert" className="max-w-3xl mx-auto rounded-lg bg-red-500/10 border border-red-500/30 p-3 text-sm text-red-300">
+              {actionError}
+            </p>
+          </div>
+        )}
+
         {/* Sticky Input */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             sendMessage(input);
           }}
-          className="p-3 sm:p-4 border-t border-white/10 bg-[#0b0c10]"
+          className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-night"
         >
           {Object.keys(activeConstraints).length > 0 && (
             <div className="max-w-3xl mx-auto flex flex-wrap gap-1.5 mb-2">
@@ -564,7 +624,7 @@ export default function ChatPage() {
                   key={k}
                   className="px-2 py-0.5 rounded-full text-[11px] bg-orange-500/10 border border-orange-500/20 text-orange-300"
                 >
-                  {k}: {Array.isArray(v) ? v.join(", ") : String(v)}
+                  {k.replace(/_paise$/, "").replace(/_/g, " ")}: {Array.isArray(v) ? v.join(", ") : k.endsWith("_paise") && typeof v === "number" ? `₹${v / 100}` : String(v)}
                 </span>
               ))}
             </div>
@@ -574,15 +634,16 @@ export default function ChatPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Genie (e.g. spicy veg < ₹300)"
+              aria-label="Message Genie"
+              placeholder="What would you like to eat?"
               disabled={streaming}
-              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#13151b] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
+              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-surface border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
             />
             <button
               type="submit"
               disabled={streaming || !input.trim()}
               aria-label="Send message"
-              className="p-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-white transition-colors"
+              className="p-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-night transition-colors"
             >
               <Send className="h-4 w-4" />
             </button>
@@ -604,7 +665,7 @@ export default function ChatPage() {
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end bg-black/60">
-          <div className="h-[80vh] rounded-t-2xl overflow-hidden bg-[#13151b]">
+          <div className="h-[80vh] rounded-t-2xl overflow-hidden bg-surface">
             <div className="flex justify-end p-2 border-b border-white/10">
               <button
                 type="button"

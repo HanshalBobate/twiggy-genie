@@ -1,9 +1,11 @@
 from pathlib import Path
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DEFAULT_DB_PATH = BASE_DIR / "twiggy_genie.db"
+_DEV_SECRET_PLACEHOLDER = "dev-insecure-secret-key-change-in-production"
 
 
 class Settings(BaseSettings):
@@ -13,7 +15,7 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{DEFAULT_DB_PATH.as_posix()}"
 
-    secret_key: str = "dev-insecure-secret-key-change-in-production"
+    secret_key: str = _DEV_SECRET_PLACEHOLDER
     token_expire_hours: int = 24
     confirmation_expire_minutes: int = 5
     eval_token_rate_limit_per_minute: int = 120
@@ -33,10 +35,29 @@ class Settings(BaseSettings):
     agent_max_iterations: int = 6
     mcp_server_url: str = "http://127.0.0.1:8000/mcp"
 
+    @model_validator(mode="after")
+    def _validate_production_security(self) -> "Settings":
+        if self.app_env.strip().lower() == "production":
+            if self.debug:
+                raise ValueError(
+                    "Invalid production configuration: DEBUG must be false when APP_ENV=production."
+                )
+            key = (self.secret_key or "").strip()
+            if not key or key == _DEV_SECRET_PLACEHOLDER:
+                raise ValueError(
+                    "Invalid production configuration: SECRET_KEY must be explicitly set to a strong value (not blank or development placeholder)."
+                )
+            if len(key) < 32:
+                raise ValueError(
+                    "Invalid production configuration: SECRET_KEY must be at least 32 characters long."
+                )
+        return self
+
     model_config = SettingsConfigDict(
         env_file=(str(BASE_DIR / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
 

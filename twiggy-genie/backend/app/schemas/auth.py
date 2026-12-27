@@ -1,10 +1,12 @@
 from datetime import datetime
+import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-DietType = Literal["veg", "jain", "eggetarian", "nonveg"]
+DietType = Literal["veg", "jain", "eggetarian", "nonveg", "vegan"]
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 
 
 class SignupRequest(BaseModel):
@@ -15,9 +17,17 @@ class SignupRequest(BaseModel):
     allergens: list[str] = Field(default_factory=list)
     city: str | None = Field(default=None, max_length=100)
     address: str | None = Field(default=None, max_length=500)
-    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
-    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
     budget: int | None = Field(default=None, ge=0)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email_format(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _EMAIL_RE.fullmatch(cleaned) or ".." in cleaned:
+            raise ValueError("Invalid email address format.")
+        return cleaned.lower()
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -26,8 +36,8 @@ class ProfileUpdateRequest(BaseModel):
     allergens: list[str] | None = None
     city: str | None = Field(default=None, max_length=100)
     address: str | None = Field(default=None, max_length=500)
-    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
-    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
     budget: int | None = Field(default=None, ge=0)
 
 

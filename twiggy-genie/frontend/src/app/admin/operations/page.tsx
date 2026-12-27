@@ -73,12 +73,12 @@ export default function AdminOperationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-zinc-100 px-4 sm:px-6 py-6 max-w-6xl mx-auto space-y-6">
+    <div className="min-h-dvh bg-night text-zinc-100 px-4 sm:px-6 py-6 max-w-6xl mx-auto space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href="/chat"
-            className="p-2 rounded-xl bg-[#13151b] border border-white/10 text-zinc-300 hover:text-white"
+            className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white"
             aria-label="Back to chat"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -95,7 +95,7 @@ export default function AdminOperationsPage() {
         <button
           type="button"
           onClick={load}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-medium text-white"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-medium text-night"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -103,7 +103,7 @@ export default function AdminOperationsPage() {
       </header>
 
       {authError ? (
-        <div className="p-8 rounded-2xl bg-[#13151b] border border-red-500/30 text-center space-y-2">
+        <div className="p-8 rounded-2xl bg-surface border border-red-500/30 text-center space-y-2">
           <ShieldAlert className="h-8 w-8 text-red-400 mx-auto" />
           <p className="text-sm text-red-200">{authError}</p>
         </div>
@@ -126,7 +126,7 @@ export default function AdminOperationsPage() {
                 data ? `${data.delivery_partners_available} / ${data.delivery_partners_total}` : "—",
               ],
             ].map(([label, val]) => (
-              <div key={String(label)} className="p-4 rounded-2xl bg-[#13151b] border border-white/10">
+              <div key={String(label)} className="p-4 rounded-2xl bg-surface border border-white/10">
                 <p className="text-xs text-zinc-400">{label}</p>
                 <p className="text-lg font-semibold text-white mt-1">{val}</p>
               </div>
@@ -134,7 +134,7 @@ export default function AdminOperationsPage() {
           </section>
 
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-3">
               <h2 className="text-sm font-semibold text-white">Orders by Status</h2>
               {data && Object.keys(data.orders_by_status).length > 0 ? (
                 <div className="space-y-1.5 text-xs">
@@ -150,7 +150,7 @@ export default function AdminOperationsPage() {
               )}
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-3">
               <h2 className="text-sm font-semibold text-white">Simulation Setup</h2>
               <div className="flex flex-wrap gap-2">
                 <button

@@ -65,6 +65,20 @@ def is_within_open_hours(open_hours: str | None, now_utc: datetime | None = None
     return cur_min >= start_min or cur_min < end_min
 
 
+def is_restaurant_effectively_open(
+    is_open_flag: bool | None,
+    open_hours: str | None,
+    enforce_open_hours: bool = True,
+    now_utc: datetime | None = None,
+) -> bool:
+    """Single source of truth for restaurant availability across REST and MCP."""
+    if not bool(is_open_flag):
+        return False
+    if not enforce_open_hours:
+        return True
+    return is_within_open_hours(open_hours, now_utc=now_utc)
+
+
 def get_restaurant_prep_minutes(db: Session, restaurant_id: str) -> int:
     from app.models.restaurant import Dish
 
@@ -84,6 +98,16 @@ class DeliveryEstimate:
     distance_km: float | None
     is_estimate: bool
     estimation_method: str
+
+
+def validate_lat_lng(lat: float | None, lng: float | None) -> None:
+    """Validate optional WGS84 coordinates (finite, lat in [-90, 90], lng in [-180, 180])."""
+    if lat is not None:
+        if isinstance(lat, bool) or not math.isfinite(lat) or not (-90.0 <= lat <= 90.0):
+            raise ValueError(f"Invalid latitude {lat!r}: must be a finite number between -90 and 90.")
+    if lng is not None:
+        if isinstance(lng, bool) or not math.isfinite(lng) or not (-180.0 <= lng <= 180.0):
+            raise ValueError(f"Invalid longitude {lng!r}: must be a finite number between -180 and 180.")
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:

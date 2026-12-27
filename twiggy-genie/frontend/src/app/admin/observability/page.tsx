@@ -227,12 +227,12 @@ export default function ObservabilityPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-zinc-100 px-4 sm:px-6 py-6 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-dvh bg-night text-zinc-100 px-4 sm:px-6 py-6 max-w-7xl mx-auto space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href="/chat"
-            className="p-2 rounded-xl bg-[#13151b] border border-white/10 text-zinc-300 hover:text-white"
+            className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white"
             aria-label="Back to chat"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -261,7 +261,7 @@ export default function ObservabilityPage() {
             value={hours}
             onChange={(e) => setHours(e.target.value)}
             aria-label="Time range"
-            className="px-3 py-1.5 rounded-xl bg-[#13151b] border border-white/10 text-xs text-zinc-200"
+            className="px-3 py-1.5 rounded-xl bg-surface border border-white/10 text-xs text-zinc-200"
           >
             <option value="">All time</option>
             <option value="1">Last 1h</option>
@@ -271,7 +271,7 @@ export default function ObservabilityPage() {
           <button
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-medium text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] sm:min-h-[30px] rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-medium text-night"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -280,7 +280,7 @@ export default function ObservabilityPage() {
       </header>
 
       {authError ? (
-        <div className="p-8 rounded-2xl bg-[#13151b] border border-red-500/30 text-center space-y-2">
+        <div className="p-8 rounded-2xl bg-surface border border-red-500/30 text-center space-y-2">
           <ShieldAlert className="h-8 w-8 text-red-400 mx-auto" />
           <p className="text-sm text-red-200">{authError}</p>
           <p className="text-xs text-zinc-400">
@@ -298,7 +298,7 @@ export default function ObservabilityPage() {
               { label: "Total Tokens", value: overview ? overview.total_tokens.toLocaleString() : "—" },
               { label: "Guardrail Blocks", value: overview ? String(overview.total_guardrail_blocks) : "—" },
             ].map((card) => (
-              <div key={card.label} className="p-4 rounded-2xl bg-[#13151b] border border-white/10">
+              <div key={card.label} className="p-4 rounded-2xl bg-surface border border-white/10">
                 <p className="text-xs text-zinc-400">{card.label}</p>
                 <p className="text-lg font-semibold text-white mt-1 truncate">{card.value}</p>
               </div>
@@ -307,7 +307,7 @@ export default function ObservabilityPage() {
 
           {/* Tool + Safety Analytics */}
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 p-5 rounded-2xl bg-[#13151b] border border-white/10 overflow-x-auto">
+            <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-white/10 overflow-x-auto">
               <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-orange-400" />
                 MCP Tool Analytics
@@ -338,7 +338,7 @@ export default function ObservabilityPage() {
               </table>
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-2.5 text-xs">
+            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-2.5 text-xs">
               <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-orange-400" />
                 Safety Analytics
@@ -366,7 +366,7 @@ export default function ObservabilityPage() {
 
           {/* Execution Traces + Detail Timeline */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-white">
                   Execution Traces ({tracesTotal})
@@ -379,14 +379,14 @@ export default function ObservabilityPage() {
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search trace/session"
-                      className="pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0b0c10] border border-white/10 text-xs text-white w-40"
+                      className="pl-8 pr-2.5 py-1.5 rounded-lg bg-night border border-white/10 text-xs text-white w-52 sm:w-56"
                     />
                   </div>
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
                     aria-label="Filter by status"
-                    className="px-2 py-1.5 rounded-lg bg-[#0b0c10] border border-white/10 text-xs text-zinc-200"
+                    className="px-2 py-1.5 rounded-lg bg-night border border-white/10 text-xs text-zinc-200"
                   >
                     <option value="">All</option>
                     <option value="success">Success</option>
@@ -408,7 +408,7 @@ export default function ObservabilityPage() {
                       className={`w-full text-left p-3 rounded-xl border text-xs transition-colors ${
                         selectedTrace?.id === t.id
                           ? "bg-orange-500/10 border-orange-500/40"
-                          : "bg-[#0b0c10] border-white/10 hover:bg-white/5"
+                          : "bg-night border-white/10 hover:bg-white/5"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -437,7 +437,7 @@ export default function ObservabilityPage() {
               )}
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-3">
               <h2 className="text-sm font-semibold text-white">Trace Timeline</h2>
               {!selectedTrace ? (
                 <p className="text-xs text-zinc-500 py-8 text-center">
@@ -448,7 +448,7 @@ export default function ObservabilityPage() {
                   {selectedEvents.map((ev) => {
                     const isOpen = !!expandedEvents[ev.id];
                     return (
-                      <div key={ev.id} className="rounded-xl bg-[#0b0c10] border border-white/10 text-xs">
+                      <div key={ev.id} className="rounded-xl bg-night border border-white/10 text-xs">
                         <button
                           type="button"
                           onClick={() =>
@@ -486,14 +486,14 @@ export default function ObservabilityPage() {
           </section>
 
           {/* Live Event Feed */}
-          <section className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-2">
+          <section className="p-5 rounded-2xl bg-surface border border-white/10 space-y-2">
             <h2 className="text-sm font-semibold text-white">Live Event Stream</h2>
             {liveEvents.length === 0 ? (
               <p className="text-xs text-zinc-500">Waiting for new AI trace events...</p>
             ) : (
               <div className="space-y-1 max-h-48 overflow-y-auto text-xs font-mono">
                 {liveEvents.map((ev) => (
-                  <div key={ev.id} className="flex flex-wrap justify-between gap-2 px-2 py-1 rounded bg-[#0b0c10]">
+                  <div key={ev.id} className="flex flex-wrap justify-between gap-2 px-2 py-1 rounded bg-night">
                     <span className="text-orange-300">
                       {ev.event_type} {ev.tool_name ? `(${ev.tool_name})` : ""}
                     </span>

@@ -378,19 +378,36 @@ class GenieOrchestrator:
                 groq = self._get_groq()
                 target_qty = parse_target_quantity(user_message)
                 search_calls_this_turn = 0
+                search_cap_recorded = False
                 last_open_search_result: dict[str, Any] | None = None
+                active_tools = list(tools)
                 for iteration in range(settings.agent_max_iterations):
+                    # True tool-call cap: remove search_restaurants from tool definitions after 2 searches
+                    if search_calls_this_turn >= 2:
+                        new_active = [
+                            t for t in active_tools
+                            if t.get("function", {}).get("name") != "search_restaurants"
+                        ]
+                        if len(new_active) != len(active_tools) and not search_cap_recorded:
+                            search_cap_recorded = True
+                            tracer.record(
+                                "search_cap_reached",
+                                status="ok",
+                                metadata={"search_calls_this_turn": search_calls_this_turn, "iteration": iteration},
+                            )
+                        active_tools = new_active
                     tracer.record("model_request_initiated", metadata={"iteration": iteration, "model": settings.groq_model})
                     m_t0 = time.perf_counter()
-                    response = await _call_groq_with_retry(
-                        groq,
-                        model=settings.groq_model,
-                        messages=messages,
-                        tools=tools,
-                        tool_choice="auto",
-                        max_tokens=settings.groq_max_completion_tokens,
-                        temperature=0.0,
-                    )
+                    call_kwargs: dict[str, Any] = {
+                        "model": settings.groq_model,
+                        "messages": messages,
+                        "max_tokens": settings.groq_max_completion_tokens,
+                        "temperature": 0.0,
+                    }
+                    if active_tools:
+                        call_kwargs["tools"] = active_tools
+                        call_kwargs["tool_choice"] = "auto"
+                    response = await _call_groq_with_retry(groq, **call_kwargs)
                     m_dur = int((time.perf_counter() - m_t0) * 1000)
                     model_latency_ms += m_dur
 
@@ -553,34 +570,49 @@ class GenieOrchestrator:
                                     parent_event_id=start_ev_id,
                                     metadata={"reused_cached_result": True},
                                 )
-                            elif fn_name == "search_restaurants" and search_calls_this_turn >= 2 and last_open_search_result is not None:
-                                result = {
-                                    **last_open_search_result,
-                                    "note": "Sufficient open restaurant candidates were already returned this turn; call get_menu or recommend directly from these options.",
-                                }
+                            elif fn_name == "search_restaurants" and search_calls_this_turn >= 2:
+                                if not search_cap_recorded:
+                                    search_cap_recorded = True
+                                    tracer.record(
+                                        "search_cap_reached",
+                                        status="ok",
+                                        tool_name=fn_name,
+                                        parent_event_id=start_ev_id,
+                                        metadata={"search_calls_this_turn": search_calls_this_turn},
+                                    )
+                                result = (
+                                    {
+                                        **last_open_search_result,
+                                        "note": "Search limit (2) reached for this turn; use get_menu or recommend directly from these candidates.",
+                                    }
+                                    if last_open_search_result is not None
+                                    else {
+                                        "error": "Search limit (2) reached for this turn; please clarify or refine your request."
+                                    }
+                                )
                                 tracer.record(
                                     "tool_call_deduplicated",
                                     tool_name=fn_name,
                                     parent_event_id=start_ev_id,
-                                    metadata={"reused_turn_candidates": True},
+                                    metadata={"reused_turn_candidates": last_open_search_result is not None},
                                 )
                             else:
                                 result = await executor.call_tool(
                                     fn_name, fn_args, req_id=100 + iteration * 10 + idx
                                 )
-                                if "error" not in result and fn_name in {"search_restaurants", "get_menu", "view_cart"}:
+                                if "error" not in result and not result.get("mcp_is_error") and fn_name in {"search_restaurants", "get_menu", "view_cart"}:
                                     seen_tool_calls[call_key] = result
-                                if fn_name == "search_restaurants" and "error" not in result:
+                                if fn_name == "search_restaurants" and "error" not in result and not result.get("mcp_is_error"):
                                     search_calls_this_turn += 1
                                     open_hits = [r for r in (result.get("restaurants") or []) if r.get("is_open", True)]
                                     if open_hits:
                                         last_open_search_result = result
-                                if fn_name == "add_to_cart" and "error" not in result and "items" in result:
+                                if fn_name == "add_to_cart" and "error" not in result and not result.get("mcp_is_error") and "items" in result:
                                     cart_items_snapshot = result["items"]
 
                         t_dur = int((time.perf_counter() - t_t0) * 1000)
                         mcp_latency_ms += t_dur
-                        status_label = "Error" if "error" in result else "Success"
+                        status_label = "Error" if ("error" in result or result.get("mcp_is_error")) else "Success"
 
                         if status_label == "Error":
                             tool_failure_count += 1

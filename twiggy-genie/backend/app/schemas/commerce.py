@@ -83,8 +83,8 @@ class CartOut(BaseModel):
 
 
 class OrderPreviewRequest(BaseModel):
-    user_lat: float | None = None
-    user_lng: float | None = None
+    user_lat: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    user_lng: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
 
 class OrderPreviewOut(BaseModel):

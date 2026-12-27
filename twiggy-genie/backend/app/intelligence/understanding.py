@@ -62,6 +62,12 @@ DISH_KEYWORDS = [
     "salad",
     "thali",
     "chaat",
+    "pizza",
+    "pasta",
+    "burger",
+    "momos",
+    "sandwich",
+    "wrap",
 ]
 
 
@@ -151,10 +157,45 @@ def understand_message(
 
     clarification_needed = False
     clarification_question: str | None = None
-    if re.fullmatch(r"\s*(?:order|food|dinner|lunch|breakfast|get\s+me\s+something|surprise\s+me)[.!?\s]*", lowered):
-        if not explicit.get("cuisine") and not dishes and not references_history:
+    has_diet_conflict = bool(extracted.get("diet_conflict"))
+    has_saved_context = bool(
+        saved_profile
+        and any(
+            saved_profile.get(k) not in (None, "", [])
+            for k in ("diet", "city", "budget_paise", "cuisine", "allergens")
+        )
+    )
+    has_session_context = bool(
+        existing_session
+        and any(
+            existing_session.get(k) not in (None, "", [])
+            for k in ("diet", "city", "max_budget", "cuisine", "dish_keywords")
+        )
+    )
+
+    if has_diet_conflict:
+        clarification_needed = True
+        clarification_question = str(
+            extracted.get("diet_conflict_message")
+            or "You mentioned conflicting dietary preferences. Which dietary rule should I follow?"
+        )
+    elif re.fullmatch(
+        r"\s*(?:(?:please\s+)?(?:get\s+me|order|find|recommend|suggest|want)\s+)?"
+        r"(?:something(?:\s+good|\s+nice|\s+tasty|\s+to\s+eat)?|anything(?:\s+good)?|"
+        r"order|food|dinner|lunch|breakfast|what\s+should\s+i\s+eat|i'?m\s+hungry|surprise\s+me)[.!?\s]*",
+        lowered,
+    ):
+        if (
+            not explicit.get("cuisine")
+            and not explicit.get("diet")
+            and not explicit.get("max_budget")
+            and not dishes
+            and not references_history
+            and not has_saved_context
+            and not has_session_context
+        ):
             clarification_needed = True
-            clarification_question = "What cuisine, dish, or budget would you prefer today?"
+            clarification_question = "What cuisine, dish, dietary preference, or budget would you prefer today?"
 
     confidence = 0.9 if explicit or dishes else (0.5 if clarification_needed else 0.7)
 

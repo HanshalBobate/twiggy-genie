@@ -42,7 +42,7 @@ export default function SignupPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.detail || "Could not create account");
+        setError(typeof data.detail === "string" ? data.detail : "Could not create account");
         return;
       }
       router.push("/chat");
@@ -55,8 +55,8 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8 bg-[#0b0c10]">
-      <div className="w-full max-w-md p-6 sm:p-8 rounded-2xl bg-[#13151b] border border-white/10">
+    <div className="min-h-dvh flex items-center justify-center px-4 py-8 bg-night">
+      <div className="w-full max-w-md p-6 sm:p-8 rounded-2xl bg-surface border border-white/10">
         <div className="flex items-center gap-2.5 mb-6">
           <div className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400">
             <Sparkles className="h-5 w-5" />
@@ -68,7 +68,7 @@ export default function SignupPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300">
+          <div role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300">
             {error}
           </div>
         )}
@@ -83,7 +83,7 @@ export default function SignupPage() {
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+              className="w-full px-3.5 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               placeholder="Aarav Sharma"
             />
           </div>
@@ -98,7 +98,7 @@ export default function SignupPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+              className="w-full px-3.5 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               placeholder="you@example.com"
             />
           </div>
@@ -114,12 +114,12 @@ export default function SignupPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+              className="w-full px-3.5 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               placeholder="••••••••"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
             <div>
               <label htmlFor="diet" className="block text-sm font-medium text-zinc-300 mb-1">
                 Diet
@@ -128,7 +128,7 @@ export default function SignupPage() {
                 id="diet"
                 value={diet}
                 onChange={(e) => setDiet(e.target.value as typeof diet)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               >
                 <option value="veg">Veg</option>
                 <option value="jain">Jain</option>
@@ -145,12 +145,12 @@ export default function SignupPage() {
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
             <div>
               <label htmlFor="allergens" className="block text-sm font-medium text-zinc-300 mb-1">
                 Allergens (comma-sep)
@@ -160,7 +160,7 @@ export default function SignupPage() {
                 type="text"
                 value={allergensText}
                 onChange={(e) => setAllergensText(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
                 placeholder="peanuts, dairy"
               />
             </div>
@@ -174,7 +174,7 @@ export default function SignupPage() {
                 min={0}
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white focus:outline-none focus:border-orange-500"
               />
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-medium flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-night font-medium flex items-center justify-center gap-2 transition-colors"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Create account

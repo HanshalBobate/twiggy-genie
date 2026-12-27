@@ -1,25 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --bg-primary: #0b0c10;
-  --bg-surface: #13151b;
-  --bg-elevated: #1a1d26;
-  --border-soft: rgba(255, 255, 255, 0.08);
-  --accent-orange: #f97316;
-  --accent-orange-hover: #ea580c;
+@theme {
+  --color-night: #170f1f;
+  --color-surface: #22172c;
+  --color-raised: #2f213b;
+  --color-orange-200: #ffe3a8;
+  --color-orange-300: #ffd27a;
+  --color-orange-400: #ffbd45;
+  --color-orange-500: #ffb224;
+  --color-orange-600: #f09e0a;
+  --color-zinc-100: #f6f0f8;
+  --color-zinc-200: #e8dfec;
+  --color-zinc-300: #d3c6da;
+  --color-zinc-400: #ae9db8;
+  --color-zinc-500: #94819f;
+  --color-zinc-600: #6d5a79;
 }
 
-html,
-body {
-  background-color: var(--bg-primary);
-  color: #f4f4f5;
-  overflow-x: hidden;
+html, body { background: var(--color-night); color: var(--color-zinc-100); overflow-x: clip; }
+body { font-family: var(--font-body), system-ui, sans-serif; }
+h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; letter-spacing: -0.015em; }
+:focus-visible { outline: 2px solid var(--color-orange-400); outline-offset: 2px; }
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+/* 16px inputs & 44px touch targets on mobile stop iOS from zooming on focus */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

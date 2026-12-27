@@ -168,9 +168,27 @@ def test_external_mcp_observability_success_failure_auth_and_sanitization(mcp_cl
     )
     assert r401.status_code == 401
 
-    # 4. Internal orchestrator request passing X-Trace-Id does NOT create a duplicate external AITrace
-    before_count = len(db_session.scalars(select(AITrace).where(AITrace.model == "external-mcp")).all())
-    _mcp_call(mcp_client, token, sid, "view_cart", {}, extra_headers={"X-Trace-Id": "orch-trace-123"})
+    # 4. Spoofed X-Trace-Id WITHOUT trusted internal marker MUST still log as external-mcp
+    from app.agent.tool_executor import compute_internal_agent_marker
+
+    before_spoof = len(db_session.scalars(select(AITrace).where(AITrace.model == "external-mcp")).all())
+    _mcp_call(mcp_client, token, sid, "view_cart", {}, extra_headers={"X-Trace-Id": "spoofed-trace-123"})
+    after_spoof = len(db_session.scalars(select(AITrace).where(AITrace.model == "external-mcp")).all())
+    assert after_spoof == before_spoof + 1
+
+    # 5. Genuine internal orchestrator request (with X-Internal-Agent-Token) does NOT create a duplicate external AITrace
+    before_count = after_spoof
+    _mcp_call(
+        mcp_client,
+        token,
+        sid,
+        "view_cart",
+        {},
+        extra_headers={
+            "X-Trace-Id": "orch-trace-123",
+            "X-Internal-Agent-Token": compute_internal_agent_marker(),
+        },
+    )
     after_count = len(db_session.scalars(select(AITrace).where(AITrace.model == "external-mcp")).all())
     assert after_count == before_count
 

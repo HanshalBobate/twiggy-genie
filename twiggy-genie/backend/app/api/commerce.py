@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.restaurant import Dish, Restaurant
 from app.schemas.commerce import (
@@ -11,7 +12,11 @@ from app.schemas.commerce import (
     PaginatedRestaurants,
     RestaurantOut,
 )
-from app.services.delivery import calculate_delivery_eta, get_restaurant_prep_minutes
+from app.services.delivery import (
+    calculate_delivery_eta,
+    get_restaurant_prep_minutes,
+    is_restaurant_effectively_open,
+)
 
 router = APIRouter(prefix="/api", tags=["commerce"])
 
@@ -23,15 +28,16 @@ def health_check() -> dict[str, str]:
 
 @router.get("/restaurants", response_model=PaginatedRestaurants)
 def list_restaurants(
-    city: str | None = Query(default=None),
-    cuisine: str | None = Query(default=None),
+    query: str | None = Query(default=None, max_length=120),
+    city: str | None = Query(default=None, max_length=100),
+    cuisine: str | None = Query(default=None, max_length=100),
     min_rating: float | None = Query(default=None, ge=0.0, le=5.0),
     max_eta_minutes: int | None = Query(default=None, ge=1),
     price_band: int | None = Query(default=None, ge=1, le=4),
     is_open: bool | None = Query(default=None),
     veg_available: bool | None = Query(default=None),
-    user_lat: float | None = Query(default=None),
-    user_lng: float | None = Query(default=None),
+    user_lat: float | None = Query(default=None, ge=-90.0, le=90.0, allow_inf_nan=False),
+    user_lng: float | None = Query(default=None, ge=-180.0, le=180.0, allow_inf_nan=False),
     sort_by: str = Query(default="id", pattern="^(id|rating|price_band|name)$"),
     sort_order: str = Query(default="asc", pattern="^(asc|desc)$"),
     limit: int = Query(default=20, ge=1, le=100),
@@ -40,6 +46,11 @@ def list_restaurants(
 ) -> PaginatedRestaurants:
     stmt = select(Restaurant)
 
+    if query and query.strip():
+        pattern = f"%{query.strip()}%"
+        stmt = stmt.where(
+            Restaurant.name.ilike(pattern) | Restaurant.cuisine.ilike(pattern)
+        )
     if city:
         stmt = stmt.where(Restaurant.city.ilike(city))
     if cuisine:
@@ -48,8 +59,6 @@ def list_restaurants(
         stmt = stmt.where(Restaurant.rating >= min_rating)
     if price_band is not None:
         stmt = stmt.where(Restaurant.price_band == price_band)
-    if is_open is not None:
-        stmt = stmt.where(Restaurant.is_open == is_open)
     if veg_available is True:
         veg_rest_ids = select(Dish.restaurant_id).where(Dish.veg_type == "veg").distinct()
         stmt = stmt.where(Restaurant.id.in_(veg_rest_ids))
@@ -72,6 +81,13 @@ def list_restaurants(
 
     enriched: list[RestaurantOut] = []
     for rest in restaurants:
+        effective_open = is_restaurant_effectively_open(
+            rest.is_open,
+            rest.open_hours,
+            enforce_open_hours=settings.enforce_open_hours,
+        )
+        if is_open is not None and effective_open != is_open:
+            continue
         eta = calculate_delivery_eta(
             prep_minutes=prep_map.get(rest.id),
             rest_lat=rest.lat,
@@ -82,6 +98,7 @@ def list_restaurants(
         if max_eta_minutes is not None and eta.estimated_delivery_minutes > max_eta_minutes:
             continue
         out = RestaurantOut.model_validate(rest)
+        out.is_open = effective_open
         out.delivery_estimate = DeliveryEstimateOut(
             prep_minutes=eta.prep_minutes,
             estimated_travel_minutes=eta.estimated_travel_minutes,
@@ -104,8 +121,8 @@ def list_restaurants(
 @router.get("/restaurants/{restaurant_id}", response_model=RestaurantOut)
 def get_restaurant(
     restaurant_id: str,
-    user_lat: float | None = Query(default=None),
-    user_lng: float | None = Query(default=None),
+    user_lat: float | None = Query(default=None, ge=-90.0, le=90.0, allow_inf_nan=False),
+    user_lng: float | None = Query(default=None, ge=-180.0, le=180.0, allow_inf_nan=False),
     db: Session = Depends(get_db),
 ) -> RestaurantOut:
     restaurant = db.get(Restaurant, restaurant_id)
@@ -122,6 +139,11 @@ def get_restaurant(
         user_lng=user_lng,
     )
     out = RestaurantOut.model_validate(restaurant)
+    out.is_open = is_restaurant_effectively_open(
+        restaurant.is_open,
+        restaurant.open_hours,
+        enforce_open_hours=settings.enforce_open_hours,
+    )
     out.delivery_estimate = DeliveryEstimateOut(
         prep_minutes=eta.prep_minutes,
         estimated_travel_minutes=eta.estimated_travel_minutes,

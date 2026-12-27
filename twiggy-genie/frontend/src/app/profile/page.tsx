@@ -80,11 +80,11 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-zinc-100 px-4 py-8 max-w-2xl mx-auto">
+    <div className="min-h-dvh bg-night text-zinc-100 px-4 py-8 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-8">
         <Link
           href="/chat"
-          className="p-2 rounded-xl bg-[#13151b] border border-white/10 text-zinc-300 hover:text-white"
+          className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
@@ -95,7 +95,7 @@ export default function ProfilePage() {
         <p className="text-sm text-zinc-400">Loading profile...</p>
       ) : (
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 flex items-center gap-4">
+          <div className="p-5 rounded-2xl bg-surface border border-white/10 flex items-center gap-4">
             <div className="h-12 w-12 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400">
               <UserIcon className="h-6 w-6" />
             </div>
@@ -105,13 +105,13 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-[#13151b] border border-white/10 space-y-4 text-sm">
+          <div className="p-5 rounded-2xl bg-surface border border-white/10 space-y-4 text-sm">
             <div>
               <label className="block text-xs text-zinc-400 mb-1">Full Name</label>
               <input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -120,7 +120,7 @@ export default function ProfilePage() {
                 <select
                   value={diet}
                   onChange={(e) => setDiet(e.target.value as typeof diet)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
                 >
                   <option value="veg">Vegetarian</option>
                   <option value="jain">Jain</option>
@@ -135,7 +135,7 @@ export default function ProfilePage() {
                   min={0}
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
                 />
               </div>
             </div>
@@ -145,7 +145,7 @@ export default function ProfilePage() {
                 value={allergens}
                 onChange={(e) => setAllergens(e.target.value)}
                 placeholder="peanut, dairy, gluten"
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
               />
             </div>
             <div>
@@ -154,7 +154,7 @@ export default function ProfilePage() {
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Bengaluru"
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
               />
             </div>
             <div>
@@ -163,7 +163,7 @@ export default function ProfilePage() {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="MG Road, Bengaluru"
-                className="w-full px-3 py-2 rounded-xl bg-[#0b0c10] border border-white/10 text-white"
+                className="w-full px-3 py-2 rounded-xl bg-night border border-white/10 text-white"
               />
             </div>
 
@@ -171,7 +171,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-medium"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-night font-medium"
               >
                 <Save className="h-4 w-4" />
                 {saving ? "Saving..." : "Save Profile"}

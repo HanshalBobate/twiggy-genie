@@ -91,14 +91,26 @@ class TwiggyExternalMCPClient:
         )
         data = resp.json()
         if "error" in data:
-            return {"error": data["error"].get("message", "JSON-RPC error")}
-        content = data.get("result", {}).get("content", [])
+            return {
+                "error": data["error"].get("message", "JSON-RPC error"),
+                "isError": True,
+            }
+        result_obj = data.get("result", {})
+        is_error = bool(result_obj.get("isError", False))
+        content = result_obj.get("content", [])
         if not content:
-            return {}
+            return {"error": "MCP tool returned an error with empty content.", "isError": True} if is_error else {}
         text = content[0].get("text", "{}")
         try:
-            return json.loads(text)
+            parsed = json.loads(text)
+            if is_error:
+                if isinstance(parsed, dict) and "error" in parsed:
+                    return {**parsed, "isError": True}
+                return {"error": str(parsed), "isError": True}
+            return parsed if isinstance(parsed, dict) else {"value": parsed}
         except json.JSONDecodeError:
+            if is_error:
+                return {"error": text.strip() or "MCP tool returned an error.", "isError": True}
             return {"raw": text}
 
     def close(self) -> None:

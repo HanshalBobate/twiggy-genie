@@ -79,27 +79,28 @@ def update_me(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
-    if payload.full_name is not None:
+    fields_set = payload.model_fields_set
+    if "full_name" in fields_set:
         current_user.full_name = payload.full_name
     profile = current_user.profile
     if profile is None:
         profile = UserProfile(user_id=current_user.id)
         db.add(profile)
         db.flush()
-    if payload.diet is not None:
+    if "diet" in fields_set and payload.diet is not None:
         profile.diet = payload.diet
-    if payload.allergens is not None:
+    if "allergens" in fields_set and payload.allergens is not None:
         profile.allergens = payload.allergens
-    if payload.city is not None:
+    if "city" in fields_set:
         profile.city = payload.city
-    if payload.address is not None:
+    if "address" in fields_set:
         profile.address = payload.address
-    if payload.lat is not None:
+    if "lat" in fields_set:
         profile.lat = payload.lat
-    if payload.lng is not None:
+    if "lng" in fields_set:
         profile.lng = payload.lng
-    if payload.budget is not None:
-        profile.budget_paise = payload.budget * 100
+    if "budget" in fields_set:
+        profile.budget_paise = payload.budget * 100 if payload.budget is not None else None
     db.commit()
     db.refresh(current_user)
     return current_user

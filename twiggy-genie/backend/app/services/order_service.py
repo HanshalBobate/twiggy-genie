@@ -4,7 +4,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -18,6 +18,7 @@ from app.logistics.models import OrderIdempotencyKey
 from app.logistics.service import release_delivery_partner
 from app.models.commerce import (
     Cart,
+    CartItem,
     Order,
     OrderConfirmation,
     OrderItem,
@@ -217,6 +218,15 @@ def place_order(
             detail="Order exceeds ₹2,000 and requires explicit confirm_high_value=true.",
         )
 
+    # Snapshot items before atomic cart claim so concurrent orders with different
+    # confirmation codes for the SAME cart can NEVER both succeed.
+    cart_items_snapshot = [
+        (item.dish_id, item.dish.name, item.dish.price_paise, item.quantity)
+        for item in cart.items
+        if item.dish is not None
+    ]
+    expected_item_count = len(cart_items_snapshot)
+
     # Atomic single-use claim to prevent concurrent duplicate placement
     now = datetime.now(timezone.utc)
     result = db.execute(
@@ -234,6 +244,26 @@ def place_order(
             detail="Confirmation ID has already been consumed.",
         )
 
+    # Atomic cart item consumption prevents two different confirmations from double-ordering one cart
+    del_res = db.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    if del_res.rowcount != expected_item_count:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cart has already been consumed or modified by another request. Please preview again.",
+        )
+
+    # Invalidate any other unused confirmations generated for this same cart
+    db.execute(
+        update(OrderConfirmation)
+        .where(
+            OrderConfirmation.cart_id == cart.id,
+            OrderConfirmation.id != confirmation.id,
+            OrderConfirmation.is_used.is_(False),
+        )
+        .values(is_used=True, used_at=now)
+    )
+
     order = Order(
         user_id=user.id,
         restaurant_id=restaurant.id,
@@ -248,24 +278,24 @@ def place_order(
     db.flush()
 
     # Atomic inventory reservation (when dish is tracked in dish_inventory)
-    for item in cart.items:
+    for dish_id, _dname, _dprice, qty in cart_items_snapshot:
         reserve_stock_atomic(
             db,
             restaurant_id=restaurant.id,
-            dish_id=item.dish_id,
-            quantity=item.quantity,
+            dish_id=dish_id,
+            quantity=qty,
             order_id=order.id,
             auto_commit=False,
         )
 
-    for item in cart.items:
+    for dish_id, dname, dprice, qty in cart_items_snapshot:
         db.add(
             OrderItem(
                 order_id=order.id,
-                dish_id=item.dish_id,
-                dish_name=item.dish.name,
-                unit_price_paise=item.dish.price_paise,
-                quantity=item.quantity,
+                dish_id=dish_id,
+                dish_name=dname,
+                unit_price_paise=dprice,
+                quantity=qty,
             )
         )
 
@@ -288,9 +318,6 @@ def place_order(
     )
 
     confirmation.order_id = order.id
-
-    for item in list(cart.items):
-        db.delete(item)
     cart.restaurant_id = None
 
     db.commit()

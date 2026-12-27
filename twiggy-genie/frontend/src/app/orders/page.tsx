@@ -10,6 +10,7 @@ export default function OrdersPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -20,18 +21,23 @@ export default function OrdersPage() {
       }
       if (res.ok) {
         setOrders(await res.json());
+      } else {
+        setFailed(true);
       }
       setLoading(false);
     }
-    load();
+    load().catch(() => {
+      setFailed(true);
+      setLoading(false);
+    });
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-zinc-100 px-4 py-8 max-w-4xl mx-auto">
+    <div className="min-h-dvh bg-night text-zinc-100 px-4 py-8 max-w-4xl mx-auto">
       <div className="flex items-center gap-3 mb-8">
         <Link
           href="/chat"
-          className="p-2 rounded-xl bg-[#13151b] border border-white/10 text-zinc-300 hover:text-white"
+          className="p-2 rounded-xl bg-surface border border-white/10 text-zinc-300 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
@@ -39,14 +45,18 @@ export default function OrdersPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400">Loading orders...</p>
+        <div role="status" aria-label="Loading orders" className="space-y-3">
+          {[0, 1, 2].map((i) => <div key={i} className="h-20 rounded-2xl bg-surface animate-pulse" />)}
+        </div>
+      ) : failed ? (
+        <p role="alert" className="text-red-300">Orders could not be loaded. Refresh to try again.</p>
       ) : orders.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#13151b] border border-white/10 text-center">
+        <div className="p-12 rounded-2xl bg-surface border border-white/10 text-center">
           <Package className="h-8 w-8 text-zinc-600 mx-auto mb-3" />
           <p className="text-zinc-300 font-medium">No orders yet</p>
           <Link
             href="/chat"
-            className="inline-block mt-4 px-4 py-2 rounded-xl bg-orange-500 text-white text-sm font-medium"
+            className="inline-block mt-4 px-4 py-2 rounded-xl bg-orange-500 text-night text-sm font-medium"
           >
             Order with Genie
           </Link>
@@ -57,7 +67,7 @@ export default function OrdersPage() {
             <Link
               key={order.id}
               href={`/orders/${order.id}`}
-              className="block p-4 rounded-2xl bg-[#13151b] hover:bg-[#1a1d26] border border-white/10 transition-colors"
+              className="block p-4 rounded-2xl bg-surface hover:bg-raised border border-white/10 transition-colors"
             >
               <div className="flex items-center justify-between gap-4">
                 <div>

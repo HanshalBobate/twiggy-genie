@@ -7,7 +7,7 @@
 - **Task Success Rate**: 100.0%
 - **Avg REST Calls / Task**: 1.59
 - **Avg Actual MCP Calls / Task**: 0.12
-- **Avg Latency**: 110.97 ms
+- **Avg Latency**: 108.56 ms
 - **Dietary Violations Blocked**: 3
 - **Allergen Violations Blocked**: 2
 - **Budget Violations Blocked**: 1

@@ -9,6 +9,7 @@ const BACKEND_URL = /^https?:\/\//i.test(_RAW_BACKEND_URL)
 const ALLOWED_PREFIXES = [
   "health",
   "auth/me",
+  "auth/mcp-token",
   "restaurants",
   "dishes",
   "cart",
@@ -17,6 +18,7 @@ const ALLOWED_PREFIXES = [
   "chat",
   "recommendations",
   "preferences",
+  "stats",
   "voice",
   "admin/observability",
   "admin/operations",

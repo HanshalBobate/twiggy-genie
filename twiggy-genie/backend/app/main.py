@@ -14,6 +14,7 @@ from app.api.commerce import router as commerce_router
 from app.api.eval import router as eval_router
 from app.api.group_orders import router as group_orders_router
 from app.api.orders import router as orders_router
+from app.api.stats import router as stats_router
 from app.api.voice import router as voice_router
 from app.config import settings
 from app.database import init_db
@@ -49,6 +50,7 @@ app.include_router(commerce_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
 app.include_router(group_orders_router)
+app.include_router(stats_router)
 app.include_router(voice_router)
 app.include_router(chat_router)
 app.include_router(observability_router)

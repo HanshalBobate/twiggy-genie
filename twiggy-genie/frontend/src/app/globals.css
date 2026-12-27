@@ -143,3 +143,67 @@ button:disabled { cursor: not-allowed; }
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Anime Wok Toss celebration (5.0s total with 0.25s fade-in & 0.25s fade-out) */
+@keyframes wokBackdrop {
+  0% { opacity: 0; }
+  5% { opacity: 1; }
+  95% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes animeHandSwoop {
+  0% { transform: translate(340px, -240px) rotate(12deg); opacity: 0; }
+  18% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+  30% { transform: translate(-8px, 10px) rotate(-4deg); opacity: 1; }
+  46% { transform: translate(12px, -16px) rotate(4deg); opacity: 1; }
+  66%, 100% { transform: translate(360px, -260px) rotate(14deg); opacity: 0; }
+}
+
+@keyframes animeWokSwoop {
+  0% { transform: translate(-420px, 260px) rotate(-14deg); opacity: 0; }
+  18% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+  36% { transform: translate(0px, 8px) rotate(-2deg); opacity: 1; }
+  46% { transform: translate(14px, -26px) rotate(-12deg); opacity: 1; }
+  56% { transform: translate(-4px, 4px) rotate(4deg); opacity: 1; }
+  66% { transform: translate(12px, -22px) rotate(-10deg); opacity: 1; }
+  76% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+  95%, 100% { transform: translate(-460px, 280px) rotate(-18deg); opacity: 0; }
+}
+
+@keyframes animeVeggieDropToss {
+  0%, 18% { transform: translate(10px, -12px) rotate(0deg) scale(0.85); opacity: 0; }
+  24% { transform: translate(0px, 0px) rotate(12deg) scale(1); opacity: 1; }
+  36% { transform: translate(0px, 178px) rotate(145deg) scale(1.05); opacity: 1; }
+  47% { transform: translate(-18px, 46px) rotate(360deg) scale(1.12); opacity: 1; }
+  56% { transform: translate(0px, 175px) rotate(520deg) scale(1); opacity: 1; }
+  67% { transform: translate(14px, 60px) rotate(720deg) scale(1.08); opacity: 1; }
+  77% { transform: translate(0px, 178px) rotate(880deg) scale(0.95); opacity: 1; }
+  92%, 100% { transform: translate(-220px, 260px) rotate(1020deg) scale(0.4); opacity: 0; }
+}
+
+@keyframes wokFlamePop {
+  0%, 34% { opacity: 0; transform: scaleY(0.2); transform-origin: 400px 330px; }
+  44%, 76% { opacity: 0.95; transform: scaleY(1.08); transform-origin: 400px 330px; }
+  90%, 100% { opacity: 0; transform: scaleY(0.3); transform-origin: 400px 330px; }
+}
+
+@keyframes wokBurstPop {
+  0%, 35% { opacity: 0; transform: scale(0.5); transform-origin: 400px 260px; }
+  44%, 64% { opacity: 1; transform: scale(1.08); transform-origin: 400px 260px; }
+  80%, 100% { opacity: 0; transform: scale(1.25); transform-origin: 400px 260px; }
+}
+
+@keyframes wokLabelPop {
+  0%, 34% { opacity: 0; transform: translateY(22px) scale(0.8); transform-origin: 400px 480px; }
+  46%, 88% { opacity: 1; transform: translateY(0px) scale(1); transform-origin: 400px 480px; }
+  95%, 100% { opacity: 0; transform: translateY(16px) scale(0.9); transform-origin: 400px 480px; }
+}
+
+.animate-wok-backdrop { animation: wokBackdrop 5000ms linear forwards; }
+.animate-anime-hand { animation: animeHandSwoop 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.animate-anime-wok { animation: animeWokSwoop 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.animate-anime-veggie { animation: animeVeggieDropToss 5000ms ease-in-out forwards; }
+.animate-wok-flame { animation: wokFlamePop 5000ms ease-out forwards; }
+.animate-wok-burst { animation: wokBurstPop 5000ms ease-out forwards; }
+.animate-wok-label { animation: wokLabelPop 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }

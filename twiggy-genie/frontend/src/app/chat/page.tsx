@@ -28,6 +28,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { AnimeWokCelebration } from "@/components/AnimeWokCelebration";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CartPanel } from "@/components/CartPanel";
 import { MarkdownText } from "@/components/MarkdownText";
@@ -137,6 +138,8 @@ export default function ChatPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [celebrationSeed, setCelebrationSeed] = useState<number | null>(null);
+  const pendingOrderRedirectRef = useRef<number | null>(null);
   const [liveOrder, setLiveOrder] = useState<{
     id: number;
     status: string;
@@ -520,6 +523,7 @@ export default function ChatPage() {
             setPreview(data.preview);
           } else if (eventName === "order_placed") {
             setPreview(null);
+            setCelebrationSeed(Date.now());
             await loadCart();
             await loadLatestActiveOrder();
           } else if (eventName === "text_delta") {
@@ -635,7 +639,8 @@ export default function ChatPage() {
         setPreview(null);
         setHighValueAck(false);
         await loadCart();
-        router.push(`/orders/${order.id}`);
+        pendingOrderRedirectRef.current = order.id;
+        setCelebrationSeed(Date.now());
         return;
       } else {
         const err = await res.json().catch(() => ({ detail: "Could not place order." }));
@@ -1271,6 +1276,20 @@ export default function ChatPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {celebrationSeed !== null && (
+        <AnimeWokCelebration
+          seed={celebrationSeed}
+          onComplete={() => {
+            setCelebrationSeed(null);
+            const redirectId = pendingOrderRedirectRef.current;
+            if (redirectId !== null) {
+              pendingOrderRedirectRef.current = null;
+              router.push(`/orders/${redirectId}`);
+            }
+          }}
+        />
       )}
     </div>
   );

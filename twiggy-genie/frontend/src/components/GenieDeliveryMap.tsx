@@ -71,24 +71,33 @@ export function GenieDeliveryMap({
     setProgress(baseTarget);
   }, [baseTarget]);
 
-  // Only animate Genie along the route when OUT_FOR_DELIVERY
+  // Strictly non-decreasing forward glide along the route when OUT_FOR_DELIVERY
   useEffect(() => {
     if (!isOutForDelivery) return;
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const elapsed = (now - start) / 1000;
-      const oscillation = 0.58 + 0.18 * Math.sin(elapsed * 0.75);
-      setProgress(oscillation);
-      frame = requestAnimationFrame(tick);
-    };
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) {
-      setProgress(0.68);
+      setProgress(0.72);
       return;
     }
+    let frame = 0;
+    const start = performance.now();
+    const startPos = 0.08;
+    const endPos = 0.94;
+    const durationSec = 45;
+    setProgress(startPos);
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, (now - start) / 1000);
+      const t = Math.min(1, elapsed / durationSec);
+      // Smooth ease-out curve: fast departure from kitchen, gentle approach near door
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const nextPos = startPos + (endPos - startPos) * eased;
+      setProgress((prev) => Math.max(prev, nextPos));
+      if (t < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [isOutForDelivery]);

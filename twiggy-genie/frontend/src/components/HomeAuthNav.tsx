@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Utensils } from "lucide-react";
+import { LogOut, Utensils } from "lucide-react";
 
 interface MeUser {
   id: number;
@@ -13,6 +13,19 @@ interface MeUser {
 export function HomeAuthNav({ mobile = false }: { mobile?: boolean }) {
   const [user, setUser] = useState<MeUser | null>(null);
   const [checked, setChecked] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      window.location.href = "/";
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -70,6 +83,15 @@ export function HomeAuthNav({ mobile = false }: { mobile?: boolean }) {
           >
             Open Genie Chat
           </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="py-2.5 text-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <LogOut className="h-4 w-4" />
+            {loggingOut ? "Logging out..." : "Log out"}
+          </button>
         </div>
       );
     }
@@ -100,6 +122,16 @@ export function HomeAuthNav({ mobile = false }: { mobile?: boolean }) {
             {firstName}
           </span>
         </Link>
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          aria-label="Log out"
+          title="Log out"
+          className="p-2 rounded-lg border border-white/10 bg-surface/80 text-zinc-400 hover:text-red-300 hover:border-red-500/35 hover:bg-red-500/10 disabled:opacity-50 transition-colors"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
     );
   }

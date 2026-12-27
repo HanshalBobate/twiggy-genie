@@ -31,9 +31,10 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def create_access_token(db: Session, user_id: int) -> str:
+def create_access_token(db: Session, user_id: int, *, expires_hours: int | None = None) -> str:
     raw_token = generate_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.token_expire_hours)
+    ttl = expires_hours if expires_hours is not None else settings.token_expire_hours
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=ttl)
     db_token = AuthToken(
         user_id=user_id,
         token_hash=hash_token(raw_token),

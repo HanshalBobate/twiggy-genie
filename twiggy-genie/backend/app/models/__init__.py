@@ -9,6 +9,7 @@ from app.models.commerce import (
     OrderItem,
     OrderStatusHistory,
 )
+from app.models.group_order import GroupOrder, GroupOrderItem
 from app.models.restaurant import Dish, Restaurant
 from app.models.user import AuthToken, User, UserProfile
 from app.observability.models import AITrace, AITraceEvent
@@ -24,6 +25,8 @@ __all__ = [
     "DeliveryPartner",
     "Dish",
     "DishInventory",
+    "GroupOrder",
+    "GroupOrderItem",
     "InventoryLedger",
     "Order",
     "OrderConfirmation",

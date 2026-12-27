@@ -12,6 +12,7 @@ from app.api.cart import router as cart_router
 from app.api.chat import router as chat_router
 from app.api.commerce import router as commerce_router
 from app.api.eval import router as eval_router
+from app.api.group_orders import router as group_orders_router
 from app.api.orders import router as orders_router
 from app.config import settings
 from app.database import init_db
@@ -46,6 +47,7 @@ app.include_router(eval_router)
 app.include_router(commerce_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
+app.include_router(group_orders_router)
 app.include_router(chat_router)
 app.include_router(observability_router)
 app.include_router(operations_router)

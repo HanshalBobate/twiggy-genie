@@ -61,6 +61,10 @@ EXPLICIT_CONFIRM_PATTERNS = [
     r"^\s*go\s+ahead(\s+(and\s+)?(?:place|order|confirm)(\s+it)?)?\s*[!.]?\s*$",
     r"^\s*place\s+(the\s+)?order\s*[!.]?\s*$",
     r"^\s*order\s+it\s*[!.]?\s*$",
+    # Hinglish explicit confirmations
+    r"^\s*haan(\s+ji)?\s*[!.]?\s*$",
+    r"^\s*(?:haan,?\s*)?(?:order\s+)?kar\s+do\s*[!.]?\s*$",
+    r"^\s*(?:haan,?\s*)?pakka(\s+order\s+kar\s+do)?\s*[!.]?\s*$",
 ]
 
 HIGH_VALUE_CONFIRM_PATTERNS = [
@@ -86,26 +90,33 @@ AMBIGUOUS_PATTERNS = [
     r"\bswap\b",
     r"\bcancel\b",
     r"^\s*no\b",
+    r"\b(?:abhi\s+nahi|mat\s+karo|ruko|baad\s+mein|nahi\s+chahiye|soch\s+raha)\b",
+    r"^\s*nahi\b",
     r"\?",
 ]
 
 _WORD_TO_NUM = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5,
 }
 
 
 def parse_target_quantity(text: str) -> int | None:
-    """Detect desired final quantity ('make it two', 'not three, just two') vs incremental ('add two')."""
+    """Detect desired final quantity ('make it two', 'not three, just two', 'do kar do') vs incremental ('add two')."""
     lowered = normalize_unicode_text(text).strip().lower()
-    if re.search(r"\b(?:add\s+(?:another|one\s+more|\d+|one|two|three|four|five))\b", lowered):
+    if re.search(r"\b(?:add\s+(?:another|one\s+more|\d+|one|two|three|four|five)|ek\s+aur)\b", lowered):
         return None
     m = re.search(
-        r"\b(?:make\s+(?:it|that)|change\s+(?:it\s+|that\s+|the\s+quantity\s+)?to|set\s+(?:quantity\s+)?to|actually,?\s*(?:make\s+(?:it|that)|just)|not\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten),?\s*(?:just|make\s+(?:it|that))|keep\s+it\s+at)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
+        r"\b(?:make\s+(?:it|that)|change\s+(?:it\s+|that\s+|the\s+quantity\s+)?to|set\s+(?:quantity\s+)?to|actually,?\s*(?:make\s+(?:it|that)|just)|not\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten),?\s*(?:just|make\s+(?:it|that))|keep\s+it\s+at)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch)\b",
         lowered,
     )
     if not m:
-        return None
+        m_hi = re.search(r"\b(\d+|ek|do|teen|char|paanch)\s+kar\s+do\b", lowered)
+        if not m_hi:
+            return None
+        raw = m_hi.group(1)
+        return int(raw) if raw.isdigit() else _WORD_TO_NUM.get(raw)
     raw = m.group(1)
     return int(raw) if raw.isdigit() else _WORD_TO_NUM.get(raw)
 
@@ -219,18 +230,19 @@ def extract_constraints(text: str, existing: dict[str, Any] | None = None) -> di
     # Monetary budget constraint — MUST NOT match time units like "under 30 minutes"
     budget_match = re.search(
         r"(?:(?:under|below|max|maximum|budget(?:\s+of)?|less\s+than|up\s+to)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*(?:min|mins|minutes|hr|hrs|hours|km|g|kg|ml|x|items?|dishes?|people|servings?)\b))"
-        r"|(?:₹|rs\.?|inr)\s*(\d+)\b",
+        r"|(?:₹|rs\.?|inr)\s*(\d+)\b"
+        r"|(?:\b(\d+)\s*(?:ke\s+andar|tak|rupaye\s+tak|rupees?\s+ke\s+andar)\b)",
         lowered,
     )
     if budget_match:
-        val = budget_match.group(1) or budget_match.group(2)
+        val = budget_match.group(1) or budget_match.group(2) or budget_match.group(3)
         if val is not None:
             state["max_budget"] = int(val)
 
-    # Spice preference
-    if re.search(r"nothing\s+too\s+spicy|not\s+too\s+spicy|not\s+spicy|no\s+spice|\bmild\b", lowered):
+    # Spice preference (English + Hinglish)
+    if re.search(r"nothing\s+too\s+spicy|not\s+too\s+spicy|not\s+spicy|no\s+spice|\bmild\b|kam\s+mirch|jyada\s+teekha\s+nahi|bilkul\s+teekha\s+nahi", lowered):
         state["spice_preference"] = "mild"
-    elif re.search(r"\bspicy\b", lowered):
+    elif re.search(r"\bspicy\b|\bteekha\b|\btikha\b|\bmasaledar\b", lowered):
         state["spice_preference"] = "spicy"
 
     return state

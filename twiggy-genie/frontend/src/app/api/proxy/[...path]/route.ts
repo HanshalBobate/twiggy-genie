@@ -13,6 +13,7 @@ const ALLOWED_PREFIXES = [
   "dishes",
   "cart",
   "orders",
+  "group-orders",
   "chat",
   "recommendations",
   "preferences",
@@ -54,6 +55,10 @@ async function handleProxy(
   const contentType = req.headers.get("content-type");
   if (contentType) {
     headers["Content-Type"] = contentType;
+  }
+  const participantToken = req.headers.get("x-participant-token");
+  if (participantToken) {
+    headers["x-participant-token"] = participantToken;
   }
 
   const hasBody = !["GET", "HEAD"].includes(req.method);

@@ -5,17 +5,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Clock,
+  CloudRain,
   Flame,
   History,
   Leaf,
   LogOut,
   Menu,
   MessageSquarePlus,
+  Mic,
+  MicOff,
   Send,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Sun,
   User as UserIcon,
+  Users,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -33,9 +40,44 @@ import type {
 const SUGGESTED_PROMPTS = [
   { text: "Spicy food under ₹300.", label: "Budget & spice", icon: Flame },
   { text: "Find vegetarian meals nearby.", label: "Veg discovery", icon: Leaf },
-  { text: "Something Jain-friendly.", label: "Strict dietary", icon: ShieldCheck },
+  { text: "Kuch teekha veg dikhao 300 ke andar, moongfali nahi.", label: "Hinglish", icon: Sparkles },
   { text: "Food arriving within 30 minutes.", label: "Quick delivery", icon: Clock },
 ];
+
+interface ContextualSuggestion {
+  dish_id: string;
+  dish_name: string;
+  restaurant_name: string;
+  price_paise: number;
+  reason: string;
+  prompt: string;
+}
+
+interface ContextualData {
+  local_time_ist: string;
+  meal_label: string;
+  meal_reason: string;
+  suggested_prompt: string;
+  weather: {
+    available: boolean;
+    source: string;
+    condition: string | null;
+    temperature_c: number | null;
+    mood_note: string | null;
+  };
+  suggestions: ContextualSuggestion[];
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 export default function ChatPage() {
   const router = useRouter();
@@ -54,7 +96,72 @@ export default function ChatPage() {
   const [placing, setPlacing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [contextual, setContextual] = useState<ContextualData | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const speakText = useCallback((text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const cleaned = text.replace(/[*_`#>]/g, "").replace(/₹/g, "rupees ").trim();
+    if (!cleaned) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(cleaned);
+    utter.lang = voiceLang;
+    utter.rate = 1.02;
+    window.speechSynthesis.speak(utter);
+  }, [voiceLang]);
+
+  const toggleVoiceInput = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstance;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+    };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) {
+      setActionError("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    const rec = new SR();
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      let transcript = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i][0].transcript;
+      }
+      setInput(transcript.trim());
+    };
+    rec.onerror = (event) => {
+      setListening(false);
+      if (event.error && event.error !== "aborted" && event.error !== "no-speech") {
+        setActionError(`Voice error: ${event.error}`);
+      }
+    };
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setActionError(null);
+    setListening(true);
+    rec.start();
+  }, [listening, voiceLang]);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const loadCart = useCallback(async () => {
     setCartLoading(true);
@@ -85,6 +192,10 @@ export default function ChatPage() {
       if (meRes.ok) {
         setUser(await meRes.json());
         await Promise.all([loadCart(), loadSessions()]);
+        fetch("/api/proxy/recommendations/contextual?limit=4")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => { if (d) setContextual(d); })
+          .catch(() => {});
       }
     }
     init();
@@ -203,6 +314,13 @@ export default function ChatPage() {
         }
       }
       await loadSessions();
+      if (autoSpeak) {
+        setMessages((prev) => {
+          const last = prev.find((m) => m.id === assistantMsgId);
+          if (last?.content) speakText(last.content);
+          return prev;
+        });
+      }
     } catch {
       await loadCart().catch(() => {});
       setMessages((prev) =>
@@ -381,6 +499,13 @@ export default function ChatPage() {
 
       <div className="pt-4 border-t border-white/10 space-y-1">
         <Link
+          href="/group"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5 transition-colors"
+        >
+          <Users className="h-4 w-4 text-orange-400" />
+          Group Orders
+        </Link>
+        <Link
           href="/orders"
           className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-white/5 transition-colors"
         >
@@ -497,6 +622,49 @@ export default function ChatPage() {
                 </div>
               )}
 
+              {contextual && (
+                <div className="rounded-2xl card-elevated p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      {contextual.weather.condition === "rainy" ? (
+                        <CloudRain className="h-4 w-4 text-sky-300" />
+                      ) : (
+                        <Sun className="h-4 w-4 text-orange-300" />
+                      )}
+                      <span className="font-semibold text-white">
+                        Picked for {contextual.meal_label}
+                      </span>
+                      <span className="text-zinc-500">· {contextual.local_time_ist}</span>
+                    </div>
+                    {contextual.weather.available && contextual.weather.temperature_c !== null && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-zinc-300 capitalize">
+                        {contextual.weather.condition} · {contextual.weather.temperature_c}°C
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    {contextual.weather.mood_note || contextual.meal_reason}
+                  </p>
+                  {contextual.suggestions.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {contextual.suggestions.slice(0, 4).map((s) => (
+                        <button
+                          key={s.dish_id}
+                          type="button"
+                          onClick={() => sendMessage(s.prompt)}
+                          className="text-left px-3 py-1.5 rounded-xl bg-night/80 border border-white/10 hover:border-orange-400/40 text-xs transition-colors"
+                        >
+                          <span className="font-medium text-zinc-100">{s.dish_name}</span>
+                          <span className="text-orange-300 ml-1.5 font-mono">
+                            ₹{(s.price_paise / 100).toFixed(0)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {SUGGESTED_PROMPTS.map((item) => {
                   const Icon = item.icon;
@@ -564,6 +732,16 @@ export default function ChatPage() {
                     >
                       {m.content || (streaming && m === messages[messages.length - 1] ? <span role="status" className="animate-pulse text-zinc-400">Genie is working on it…</span> : "No reply received.")}
                     </div>
+                    {m.role === "assistant" && m.content && (
+                      <button
+                        type="button"
+                        onClick={() => speakText(m.content)}
+                        aria-label="Read reply aloud"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-orange-300 hover:bg-white/5 transition-colors shrink-0 mb-0.5"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -696,13 +874,54 @@ export default function ChatPage() {
               ))}
             </div>
           )}
+          <div className="max-w-3xl mx-auto flex items-center gap-2 mb-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setVoiceLang((l) => (l === "en-IN" ? "hi-IN" : "en-IN"))}
+              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface border border-white/10 text-zinc-300 hover:border-orange-400/40 transition-colors"
+            >
+              {voiceLang === "en-IN" ? "Voice: EN-IN" : "Voice: Hinglish / HI-IN"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoSpeak((v) => !v)}
+              aria-pressed={autoSpeak}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                autoSpeak
+                  ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-200"
+                  : "bg-surface border-white/10 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {autoSpeak ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+              {autoSpeak ? "Auto-speak ON" : "Auto-speak OFF"}
+            </button>
+            {listening && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-red-300 animate-pulse">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                Listening…
+              </span>
+            )}
+          </div>
           <div className="max-w-3xl mx-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              disabled={streaming}
+              aria-label={listening ? "Stop voice input" : "Start voice input"}
+              className={`p-3 rounded-xl border transition-colors shrink-0 ${
+                listening
+                  ? "bg-red-500/20 border-red-400/50 text-red-300 animate-pulse"
+                  : "bg-surface border-white/10 text-zinc-300 hover:text-orange-300 hover:border-orange-400/40"
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               aria-label="Message Genie"
-              placeholder="What would you like to eat?"
+              placeholder={voiceLang === "hi-IN" ? "Kya khana hai aaj? (Speak or type…)" : "What would you like to eat?"}
               disabled={streaming}
               className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-surface border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
             />
@@ -710,7 +929,7 @@ export default function ChatPage() {
               type="submit"
               disabled={streaming || !input.trim()}
               aria-label="Send message"
-              className="p-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-night transition-colors"
+              className="p-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-night transition-colors shrink-0"
             >
               <Send className="h-4 w-4" />
             </button>

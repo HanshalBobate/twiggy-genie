@@ -7,6 +7,7 @@ from app.auth.dependencies import get_current_user
 from app.database import get_db
 from app.intelligence.preferences import build_preference_insights
 from app.models.user import User
+from app.recommendations.contextual import build_contextual_suggestions
 from app.recommendations.engine import recommend_dishes, recommend_restaurants
 
 router = APIRouter(prefix="/api", tags=["intelligence"])
@@ -65,3 +66,22 @@ def get_preference_insights(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return build_preference_insights(db, current_user)
+
+
+@router.get("/recommendations/contextual")
+def get_contextual_recommendations(
+    city: str | None = Query(default=None),
+    lat: float | None = Query(default=None, ge=-90.0, le=90.0, allow_inf_nan=False),
+    lng: float | None = Query(default=None, ge=-180.0, le=180.0, allow_inf_nan=False),
+    limit: int = Query(default=6, ge=1, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return build_contextual_suggestions(
+        db=db,
+        user=current_user,
+        city=city,
+        lat=lat,
+        lng=lng,
+        limit=limit,
+    )

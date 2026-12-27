@@ -37,7 +37,7 @@ Endpoint: `POST /mcp` (and `/mcp/`, zero redirects) · Header: `Authorization: B
 
 Zero tools accept a `user_id` argument — identity is bound server-side from the validated Bearer token. All business-rule rejections on `CallToolResult` tools return MCP-compliant `isError: true`.
 
-*(Schema note: all 8 tools expose typed JSON `inputSchema`. On `mcp==2.4.1`, `search_restaurants` and `view_cart` also emit formal `outputSchema`; the other 6 return `CallToolResult` directly so the SDK omits formal `outputSchema` in order to emit native `isError: true`. See `artifacts/phase21/MCP_SCHEMA_AUDIT.md`.)*
+*(Schema note: all 8 tools expose typed JSON `inputSchema` and formal typed `outputSchema` (`8/8`) while preserving native `isError: true` on business-rule rejections.)*
 
 ---
 
@@ -212,7 +212,6 @@ cd twiggy-genie\backend
 - [VIDEO_STORYBOARD.md](VIDEO_STORYBOARD.md) — 2–3 minute competition video storyboard
 - [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md) · [docs/MCP_EXTERNAL_CLIENTS.md](docs/MCP_EXTERNAL_CLIENTS.md)
 - [OBSERVABILITY_ARCHITECTURE.md](OBSERVABILITY_ARCHITECTURE.md) · [COMMERCE_ARCHITECTURE.md](COMMERCE_ARCHITECTURE.md) · [PHASE18_DEPLOYMENT_GUIDE.md](PHASE18_DEPLOYMENT_GUIDE.md)
-- [artifacts/phase21/PHASE21_REPORT.md](artifacts/phase21/PHASE21_REPORT.md)
 
 ## Simulation & Environment Disclosures
 

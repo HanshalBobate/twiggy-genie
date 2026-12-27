@@ -24,8 +24,10 @@ class Settings(BaseSettings):
     enforce_open_hours: bool = True
     log_level: str = "INFO"
 
-    # Groq AI Agent
+    # Groq AI Agent (supports single GROQ_API_KEY and/or comma/newline-separated GROQ_API_KEYS)
     groq_api_key: str = ""
+    groq_api_keys: str = ""
+    groq_key_cooldown_seconds: float = 900.0
     groq_model: str = "openai/gpt-oss-120b"
     groq_timeout_seconds: float = 30.0
     groq_max_completion_tokens: int = 700
@@ -34,6 +36,12 @@ class Settings(BaseSettings):
     groq_output_price_per_1m: float | None = None
     agent_max_iterations: int = 6
     mcp_server_url: str = "http://127.0.0.1:8000/mcp"
+
+    def get_groq_api_keys(self) -> list[str]:
+        """Return deduplicated, ordered Groq API keys from GROQ_API_KEY and GROQ_API_KEYS."""
+        from app.agent.groq_pool import parse_api_keys
+
+        return parse_api_keys(self.groq_api_key, self.groq_api_keys)
 
     @model_validator(mode="after")
     def _validate_production_security(self) -> "Settings":

@@ -6,19 +6,61 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
-from groq import Groq
+from groq import (
+    APIConnectionError,
+    APITimeoutError,
+    AuthenticationError,
+    Groq,
+    InternalServerError,
+    PermissionDeniedError,
+    RateLimitError,
+)
 
 from client import TwiggyExternalMCPClient
 
 
-def run_external_agent(user_prompt: str, server_url: str, bearer_token: str) -> str:
-    api_key = os.getenv("GROQ_API_KEY", "")
-    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY must be set to run the external LLM agent.")
+def _get_groq_keys() -> list[str]:
+    seen: set[str] = set()
+    keys: list[str] = []
+    for raw in (os.getenv("GROQ_API_KEY", ""), os.getenv("GROQ_API_KEYS", "")):
+        for token in re.split(r"[,;\r\n]+", raw):
+            k = token.strip().strip('"').strip("'").strip()
+            if k and k not in seen:
+                seen.add(k)
+                keys.append(k)
+    return keys
 
-    groq = Groq(api_key=api_key, timeout=30.0)
+
+def _chat_with_key_failover(keys: list[str], active_idx: int, **kwargs):
+    last_exc: Exception | None = None
+    for offset in range(len(keys)):
+        idx = (active_idx + offset) % len(keys)
+        client = Groq(api_key=keys[idx], timeout=30.0)
+        try:
+            return client.chat.completions.create(**kwargs), idx
+        except (
+            RateLimitError,
+            AuthenticationError,
+            PermissionDeniedError,
+            APIConnectionError,
+            APITimeoutError,
+            InternalServerError,
+        ) as exc:
+            last_exc = exc
+            continue
+    assert last_exc is not None
+    raise last_exc
+
+
+def run_external_agent(user_prompt: str, server_url: str, bearer_token: str) -> str:
+    keys = _get_groq_keys()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    if not keys:
+        raise RuntimeError("GROQ_API_KEY or GROQ_API_KEYS must be set to run the external LLM agent.")
+
+    active_key_idx = 0
     with TwiggyExternalMCPClient(server_url=server_url, bearer_token=bearer_token) as mcp:
         raw_tools = mcp.list_tools()
         tools = [
@@ -48,8 +90,13 @@ def run_external_agent(user_prompt: str, server_url: str, bearer_token: str) -> 
             {"role": "user", "content": user_prompt},
         ]
         for _ in range(5):
-            resp = groq.chat.completions.create(
-                model=model, messages=messages, tools=tools, tool_choice="auto"
+            resp, active_key_idx = _chat_with_key_failover(
+                keys,
+                active_key_idx,
+                model=model,
+                messages=messages,
+                tools=tools,
+                tool_choice="auto",
             )
             msg = resp.choices[0].message
             tcs = msg.tool_calls or []

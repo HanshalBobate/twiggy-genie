@@ -9,6 +9,7 @@ from typing import Any
 from groq import AsyncGroq, BadRequestError, RateLimitError
 from sqlalchemy.orm import Session
 
+from app.agent.groq_pool import get_global_groq_pool
 from app.agent.prompts import build_system_prompt
 from app.agent.safety import (
     extract_constraints,
@@ -246,13 +247,24 @@ class GenieOrchestrator:
     def __init__(self, groq_client: AsyncGroq | None = None) -> None:
         self.groq_client = groq_client
 
+    def _get_groq_pool(self):
+        keys = settings.get_groq_api_keys()
+        if not keys:
+            raise RuntimeError("GROQ_API_KEY or GROQ_API_KEYS is not configured.")
+        return get_global_groq_pool(
+            keys,
+            timeout_seconds=settings.groq_timeout_seconds,
+            cooldown_seconds=settings.groq_key_cooldown_seconds,
+        )
+
     def _get_groq(self) -> AsyncGroq:
         if self.groq_client is not None:
             return self.groq_client
-        if not settings.groq_api_key:
-            raise RuntimeError("GROQ_API_KEY is not configured.")
+        keys = settings.get_groq_api_keys()
+        if not keys:
+            raise RuntimeError("GROQ_API_KEY or GROQ_API_KEYS is not configured.")
         return AsyncGroq(
-            api_key=settings.groq_api_key,
+            api_key=keys[0],
             timeout=settings.groq_timeout_seconds,
         )
 
@@ -375,7 +387,8 @@ class GenieOrchestrator:
             ]
 
             try:
-                groq = self._get_groq()
+                groq_pool = self._get_groq_pool() if self.groq_client is None else None
+                groq = self.groq_client
                 target_qty = parse_target_quantity(user_message)
                 search_calls_this_turn = 0
                 search_cap_recorded = False
@@ -407,7 +420,21 @@ class GenieOrchestrator:
                     if active_tools:
                         call_kwargs["tools"] = active_tools
                         call_kwargs["tool_choice"] = "auto"
-                    response = await _call_groq_with_retry(groq, **call_kwargs)
+                    used_key_slot: int | None = None
+                    failover_count = 0
+                    if groq_pool is not None:
+                        response, used_key_slot, failover_count = await groq_pool.create_chat_completion(
+                            max_retries=settings.groq_max_retries,
+                            on_failover=lambda meta: tracer.record(
+                                "groq_key_failover",
+                                status="ok",
+                                metadata=meta,
+                            ),
+                            **call_kwargs,
+                        )
+                    else:
+                        assert groq is not None
+                        response = await _call_groq_with_retry(groq, **call_kwargs)
                     m_dur = int((time.perf_counter() - m_t0) * 1000)
                     model_latency_ms += m_dur
 
@@ -421,15 +448,19 @@ class GenieOrchestrator:
 
                     choice = response.choices[0].message
                     tool_calls = getattr(choice, "tool_calls", None) or []
+                    resp_meta: dict[str, Any] = {
+                        "iteration": iteration,
+                        "prompt_tokens": p_tok,
+                        "completion_tokens": c_tok,
+                        "tool_calls": [tc.function.name for tc in tool_calls],
+                    }
+                    if used_key_slot is not None:
+                        resp_meta["groq_key_slot"] = used_key_slot
+                        resp_meta["groq_failover_count"] = failover_count
                     tracer.record(
                         "model_response_received",
                         duration_ms=m_dur,
-                        metadata={
-                            "iteration": iteration,
-                            "prompt_tokens": p_tok,
-                            "completion_tokens": c_tok,
-                            "tool_calls": [tc.function.name for tc in tool_calls],
-                        },
+                        metadata=resp_meta,
                     )
 
                     if not tool_calls:

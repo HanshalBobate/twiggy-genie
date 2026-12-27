@@ -160,8 +160,8 @@ def _evaluate_outcome(
 
 
 async def run(base_url: str, db_url: str | None, out_json: Path, resume: bool = False) -> int:
-    if not settings.groq_api_key:
-        print("BLOCKED: GROQ_API_KEY not configured.")
+    if not settings.get_groq_api_keys():
+        print("BLOCKED: GROQ_API_KEY / GROQ_API_KEYS not configured.")
         return 2
 
     if db_url:

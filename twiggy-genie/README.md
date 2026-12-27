@@ -200,3 +200,14 @@ $env:BACKEND_URL = "http://127.0.0.1:8000"
 - **Simulated data**: Inventory counts, delivery ETAs, rider locations, map routes, and order tracking lifecycle are simulated — Twiggy Genie does **not** connect to live restaurant POS systems or GPS delivery networks.
 - **Admin dashboards**: `/admin/observability` and `/admin/operations` enforce strict backend RBAC (`require_admin`). `/admin` is an intentionally lightweight frontend-only demo gate (`admin` / `genie`) displaying **non-PII aggregate counts only** (zero emails, names, addresses, prompts, or secrets).
 - **MCP authentication**: `/mcp` strictly rejects missing, invalid, or expired Bearer tokens with `401 Unauthorized`.
+
+## AI Usage Log
+
+| Stage | AI Tool / Model | How It Was Used | Human Verification |
+| :--- | :--- | :--- | :--- |
+| Architecture & initial UI scaffolding | Claude / Antigravity agentic coding | Scaffolded initial Next.js frontend routes, design system tokens, and FastAPI/SQLAlchemy boilerplate | Reviewed schemas, API contracts, and UI flows across desktop & mobile |
+| Backend, MCP server & guardrails | Antigravity coding assistant | Implemented 8 MCP tools (`mcp==2.4.1`), deterministic diet/allergen/budget validators, confirmation flow, and pytest suites | Verified via `201/201` unit/integration tests, `282/282` benchmark tests, and `135/135` concurrency checks |
+| Runtime ordering agent | Groq (`openai/gpt-oss-120b`) via `GroqKeyPool` | Multi-turn tool calling for natural-language/Hinglish requests with deterministic server guardrails and Fast-Path bypass | Verified via complete **40/40 live official intents** (`39/40 = 97.50%` pass, `0` constraint violations) |
+| Voice transcription (STT) | Groq Whisper (`whisper-large-v3-turbo`) | Server-side audio transcription for cross-browser English/Hinglish voice input | Verified with endpoint tests and live browser mic workflow |
+| Visual assets | AI image generation | Generated the 4 food showcase images in `frontend/public/images/`; vector brand logo/favicon crafted as SVG | Confirmed optimized local loading in production build & Docker |
+

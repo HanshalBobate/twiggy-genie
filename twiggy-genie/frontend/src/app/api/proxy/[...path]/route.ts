@@ -17,6 +17,7 @@ const ALLOWED_PREFIXES = [
   "chat",
   "recommendations",
   "preferences",
+  "voice",
   "admin/observability",
   "admin/operations",
 ];
@@ -62,7 +63,8 @@ async function handleProxy(
   }
 
   const hasBody = !["GET", "HEAD"].includes(req.method);
-  const body = hasBody ? await req.text() : undefined;
+  const isMultipart = Boolean(contentType && contentType.toLowerCase().includes("multipart/form-data"));
+  const body = hasBody ? (isMultipart ? await req.arrayBuffer() : await req.text()) : undefined;
 
   const backendRes = await fetch(targetUrl.toString(), {
     method: req.method,

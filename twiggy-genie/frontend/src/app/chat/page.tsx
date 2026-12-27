@@ -14,11 +14,14 @@ import {
   MessageSquarePlus,
   Mic,
   MicOff,
+  Radio,
   Send,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Square,
   Sun,
+  Truck,
   User as UserIcon,
   Users,
   Volume2,
@@ -27,6 +30,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CartPanel } from "@/components/CartPanel";
+import { MarkdownText } from "@/components/MarkdownText";
 import { ToolTraceCard } from "@/components/ToolTraceCard";
 import type {
   Cart,
@@ -43,6 +47,42 @@ const SUGGESTED_PROMPTS = [
   { text: "Kuch teekha veg dikhao 300 ke andar, moongfali nahi.", label: "Hinglish", icon: Sparkles },
   { text: "Food arriving within 30 minutes.", label: "Quick delivery", icon: Clock },
 ];
+
+const GENIE_THINKING_LINES = [
+  "Genie is tasting the menu before you…",
+  "Sniffing out the best kitchens nearby…",
+  "Checking spice levels & allergens…",
+  "Counting every rupee including delivery…",
+  "Asking the kitchen who's actually cooking…",
+  "Rubbing the magic lamp for tasty picks…",
+];
+
+function extractAutofillSuggestion(
+  messages: ChatMessage[],
+  hasPreview: boolean
+): string | null {
+  if (hasPreview) {
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    if (lastAssistant?.content && /high[-\s]?value|2,?000/i.test(lastAssistant.content)) {
+      return "Confirm high-value order";
+    }
+    return "Place order";
+  }
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== "assistant" || !last.content) return null;
+  const text = last.content;
+
+  // Match quoted instructions like: replying “Place order”, reply 'Confirm high-value order', type "yes"
+  const quoted = /(?:reply(?:ing)?|say|type|respond|confirm)(?:\s+with|\s+by)?\s+[“"'`]([^”"'`]{1,42})[”"'`]/i.exec(text);
+  if (quoted?.[1]) {
+    const candidate = quoted[1].trim();
+    if (candidate) return candidate;
+  }
+  if (/confirm high[-\s]?value order/i.test(text)) return "Confirm high-value order";
+  if (/place order/i.test(text) && /confirm|reply|proceed/i.test(text)) return "Place order";
+  if (/(?:reply|say|type)\s+yes\b/i.test(text)) return "Yes";
+  return null;
+}
 
 interface ContextualSuggestion {
   dish_id: string;
@@ -68,15 +108,9 @@ interface ContextualData {
   suggestions: ContextualSuggestion[];
 }
 
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-  onerror: ((e: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
+interface VoiceTranscriptionResponse {
+  text?: string;
+  detail?: string;
 }
 
 export default function ChatPage() {
@@ -98,70 +132,255 @@ export default function ChatPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [contextual, setContextual] = useState<ContextualData | null>(null);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [autoSpeak, setAutoSpeak] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [liveOrder, setLiveOrder] = useState<{
+    id: number;
+    status: string;
+    restaurant_name?: string | null;
+    estimated_delivery_minutes?: number | null;
+  } | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const speakText = useCallback((text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const cleaned = text.replace(/[*_`#>]/g, "").replace(/₹/g, "rupees ").trim();
-    if (!cleaned) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(cleaned);
-    utter.lang = voiceLang;
-    utter.rate = 1.02;
-    window.speechSynthesis.speak(utter);
-  }, [voiceLang]);
+  useEffect(() => {
+    if (!streaming) return;
+    const timer = setInterval(() => {
+      setThinkingIdx((i) => (i + 1) % GENIE_THINKING_LINES.length);
+    }, 2200);
+    return () => clearInterval(timer);
+  }, [streaming]);
 
-  const toggleVoiceInput = useCallback(() => {
+  const loadLatestActiveOrder = useCallback(async () => {
+    try {
+      const r = await fetch("/api/proxy/orders");
+      if (!r.ok) return;
+      const list = (await r.json()) as Array<{
+        id: number;
+        status: string;
+        restaurant_id?: string | null;
+        estimated_delivery_minutes?: number | null;
+      }>;
+      const active = list.find((o) =>
+        ["PLACED", "ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"].includes(
+          o.status.toUpperCase()
+        )
+      );
+      if (active) {
+        setLiveOrder({
+          id: active.id,
+          status: active.status,
+          restaurant_name: active.restaurant_id,
+          estimated_delivery_minutes: active.estimated_delivery_minutes,
+        });
+      }
+    } catch {
+      // ignore non-critical banner error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!liveOrder) return;
+    const controller = new AbortController();
+    async function subscribe() {
+      try {
+        const res = await fetch(`/api/proxy/orders/${liveOrder!.id}/stream`, {
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop() || "";
+          for (const chunk of chunks) {
+            const evLine = chunk.split("\n").find((l) => l.startsWith("event: "));
+            const dataLine = chunk.split("\n").find((l) => l.startsWith("data: "));
+            if (evLine?.slice(7).trim() === "order_status" && dataLine) {
+              try {
+                const payload = JSON.parse(dataLine.slice(6));
+                if (payload?.order) {
+                  setLiveOrder({
+                    id: payload.order.id,
+                    status: payload.order.status,
+                    restaurant_name: payload.restaurant?.name || payload.order.restaurant_id,
+                    estimated_delivery_minutes: payload.order.estimated_delivery_minutes,
+                  });
+                }
+              } catch {
+                // ignore malformed chunk
+              }
+            }
+          }
+        }
+      } catch {
+        // aborted on unmount or order switch
+      }
+    }
+    subscribe();
+    return () => controller.abort();
+  }, [liveOrder?.id]);
+
+  const speakText = useCallback(
+    (text: string, msgId?: string) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      // Pressing the same message button again stops playback midway
+      if (msgId && speakingMsgId === msgId) {
+        window.speechSynthesis.cancel();
+        setSpeakingMsgId(null);
+        return;
+      }
+      const cleaned = text.replace(/[*_`#>~]/g, "").replace(/₹/g, "rupees ").trim();
+      if (!cleaned) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(cleaned);
+      utter.lang = voiceLang;
+      utter.rate = 1.02;
+      if (msgId) {
+        setSpeakingMsgId(msgId);
+        utter.onend = () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur));
+        utter.onerror = () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur));
+      } else {
+        setSpeakingMsgId(null);
+      }
+      window.speechSynthesis.speak(utter);
+    },
+    [voiceLang, speakingMsgId]
+  );
+
+  const stopMediaTracks = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  const toggleVoiceInput = useCallback(async () => {
     if (typeof window === "undefined") return;
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
+    if (transcribing) return;
+
+    if (listening && mediaRecorderRef.current) {
+      if (mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
       setListening(false);
       return;
     }
-    const w = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionInstance;
-      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SR) {
-      setActionError("Voice input is not supported in this browser. Try Chrome or Edge.");
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setActionError("Microphone recording is not supported in this browser.");
       return;
     }
-    const rec = new SR();
-    rec.lang = voiceLang;
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.onresult = (event) => {
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i][0].transcript;
-      }
-      setInput(transcript.trim());
-    };
-    rec.onerror = (event) => {
-      setListening(false);
-      if (event.error && event.error !== "aborted" && event.error !== "no-speech") {
-        setActionError(`Voice error: ${event.error}`);
-      }
-    };
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
+
     setActionError(null);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setActionError("Microphone permission denied. Allow mic access for this site and try again.");
+      } else if (name === "NotFoundError") {
+        setActionError("No microphone found. Please connect a microphone and try again.");
+      } else {
+        setActionError("Could not access the microphone. Please check your browser settings.");
+      }
+      return;
+    }
+
+    mediaStreamRef.current = stream;
+    audioChunksRef.current = [];
+    const preferredType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+    const recorder = preferredType
+      ? new MediaRecorder(stream, { mimeType: preferredType })
+      : new MediaRecorder(stream);
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        audioChunksRef.current.push(event.data);
+      }
+    };
+
+    recorder.onstop = async () => {
+      stopMediaTracks();
+      mediaRecorderRef.current = null;
+      setListening(false);
+
+      const mime = recorder.mimeType || "audio/webm";
+      const blob = new Blob(audioChunksRef.current, { type: mime });
+      audioChunksRef.current = [];
+      if (blob.size < 256) {
+        setActionError("Recording was too short. Hold/speak a bit longer and try again.");
+        return;
+      }
+
+      setTranscribing(true);
+      try {
+        const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
+        const form = new FormData();
+        form.append("audio", blob, `voice.${ext}`);
+        form.append("language", voiceLang === "hi-IN" ? "hi" : "en");
+
+        const res = await fetch("/api/proxy/voice/transcribe", {
+          method: "POST",
+          body: form,
+        });
+        const payload = (await res.json().catch(() => ({}))) as VoiceTranscriptionResponse;
+        if (!res.ok) {
+          setActionError(payload.detail || "Voice transcription failed. Please try again.");
+          return;
+        }
+        const transcript = (payload.text || "").trim();
+        if (!transcript) {
+          setActionError("Could not hear speech clearly. Please try again.");
+          return;
+        }
+        setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+      } catch {
+        setActionError("Voice transcription request failed. Please try again.");
+      } finally {
+        setTranscribing(false);
+      }
+    };
+
+    recorder.onerror = () => {
+      stopMediaTracks();
+      mediaRecorderRef.current = null;
+      setListening(false);
+      setActionError("Recording error occurred. Please try again.");
+    };
+
+    mediaRecorderRef.current = recorder;
     setListening(true);
-    rec.start();
-  }, [listening, voiceLang]);
+    recorder.start();
+  }, [listening, transcribing, voiceLang, stopMediaTracks]);
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.onstop = null;
+        mediaRecorderRef.current.stop();
+      }
+      stopMediaTracks();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [stopMediaTracks]);
 
   const loadCart = useCallback(async () => {
     setCartLoading(true);
@@ -191,7 +410,7 @@ export default function ChatPage() {
       }
       if (meRes.ok) {
         setUser(await meRes.json());
-        await Promise.all([loadCart(), loadSessions()]);
+        await Promise.all([loadCart(), loadSessions(), loadLatestActiveOrder()]);
         fetch("/api/proxy/recommendations/contextual?limit=4")
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => { if (d) setContextual(d); })
@@ -302,6 +521,7 @@ export default function ChatPage() {
           } else if (eventName === "order_placed") {
             setPreview(null);
             await loadCart();
+            await loadLatestActiveOrder();
           } else if (eventName === "text_delta") {
             setMessages((prev) =>
               prev.map((m) =>
@@ -724,22 +944,45 @@ export default function ChatPage() {
                       </span>
                     )}
                     <div
-                      className={`px-4 py-3 rounded-2xl break-words text-[15px] leading-relaxed whitespace-pre-wrap ${
+                      className={`px-4 py-3 rounded-2xl break-words text-[15px] leading-relaxed ${
                         m.role === "user"
-                          ? "rounded-br-sm bg-orange-500 text-night font-medium shadow-[0_8px_20px_-10px_rgba(255,178,36,0.55)]"
+                          ? "rounded-br-sm bg-orange-500 text-night font-medium shadow-[0_8px_20px_-10px_rgba(255,178,36,0.55)] whitespace-pre-wrap"
                           : "rounded-bl-sm card-elevated text-zinc-100"
                       }`}
                     >
-                      {m.content || (streaming && m === messages[messages.length - 1] ? <span role="status" className="animate-pulse text-zinc-400">Genie is working on it…</span> : "No reply received.")}
+                      {m.content ? (
+                        m.role === "assistant" ? (
+                          <MarkdownText content={m.content} />
+                        ) : (
+                          m.content
+                        )
+                      ) : streaming && m === messages[messages.length - 1] ? (
+                        <span role="status" className="inline-flex items-center gap-2 animate-pulse text-orange-200/90">
+                          <Sparkles className="h-3.5 w-3.5 text-orange-400 shrink-0" />
+                          {GENIE_THINKING_LINES[thinkingIdx]}
+                        </span>
+                      ) : (
+                        "No reply received."
+                      )}
                     </div>
                     {m.role === "assistant" && m.content && (
                       <button
                         type="button"
-                        onClick={() => speakText(m.content)}
-                        aria-label="Read reply aloud"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-orange-300 hover:bg-white/5 transition-colors shrink-0 mb-0.5"
+                        onClick={() => speakText(m.content, m.id)}
+                        aria-label={speakingMsgId === m.id ? "Stop reading reply" : "Read reply aloud"}
+                        aria-pressed={speakingMsgId === m.id}
+                        title={speakingMsgId === m.id ? "Stop reading" : "Read aloud"}
+                        className={`p-1.5 rounded-lg transition-colors shrink-0 mb-0.5 ${
+                          speakingMsgId === m.id
+                            ? "text-orange-300 bg-orange-500/15 border border-orange-400/35"
+                            : "text-zinc-500 hover:text-orange-300 hover:bg-white/5"
+                        }`}
                       >
-                        <Volume2 className="h-3.5 w-3.5" />
+                        {speakingMsgId === m.id ? (
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     )}
                   </div>
@@ -846,6 +1089,33 @@ export default function ChatPage() {
           )}
         </div>
 
+        {liveOrder && (
+          <div className="px-3 sm:px-4 pt-2 bg-night">
+            <Link
+              href={`/orders/${liveOrder.id}`}
+              className="max-w-3xl mx-auto rounded-xl bg-surface/95 border border-orange-400/30 hover:border-orange-400/60 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-7 w-7 rounded-lg bg-orange-500/15 border border-orange-400/30 flex items-center justify-center text-orange-300 shrink-0">
+                  <Truck className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-semibold text-white truncate flex items-center gap-1.5">
+                    Order #{liveOrder.id} ·{" "}
+                    <span className="text-orange-300">{liveOrder.status.replace(/_/g, " ")}</span>
+                    <Radio className="h-3 w-3 text-emerald-400 animate-pulse shrink-0" />
+                  </p>
+                  <p className="text-[11px] text-zinc-400 truncate">
+                    {liveOrder.restaurant_name || "Simulated live tracking"}
+                    {liveOrder.estimated_delivery_minutes ? ` · ~${liveOrder.estimated_delivery_minutes} mins` : ""}
+                  </p>
+                </div>
+              </div>
+              <span className="text-orange-300 font-medium shrink-0">Track →</span>
+            </Link>
+          </div>
+        )}
+
         {actionError && !preview && (
           <div className="px-3 sm:px-4 pt-2 bg-night">
             <p role="alert" className="max-w-3xl mx-auto rounded-lg bg-red-500/10 border border-red-500/30 p-3 text-sm text-red-300">
@@ -860,8 +1130,29 @@ export default function ChatPage() {
             e.preventDefault();
             sendMessage(input);
           }}
-          className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-night"
+          className="relative p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-night"
         >
+          {(() => {
+            const autofillText = !streaming ? extractAutofillSuggestion(messages, Boolean(preview)) : null;
+            if (!autofillText || input.trim().toLowerCase() === autofillText.toLowerCase()) {
+              return null;
+            }
+            return (
+              <div className="max-w-3xl mx-auto mb-2 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInput(autofillText);
+                    inputRef.current?.focus();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-500/18 hover:bg-orange-500/28 border border-orange-400/50 text-orange-200 text-xs font-semibold shadow-[0_8px_20px_-8px_rgba(255,178,36,0.55)] transition-all animate-fade-up"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-orange-300" />
+                  Autofill: “{autofillText}”
+                </button>
+              </div>
+            );
+          })()}
           {Object.keys(activeConstraints).length > 0 && (
             <div className="max-w-3xl mx-auto flex flex-wrap gap-1.5 mb-2">
               {Object.entries(activeConstraints).map(([k, v]) => (
@@ -898,7 +1189,13 @@ export default function ChatPage() {
             {listening && (
               <span className="inline-flex items-center gap-1.5 text-[11px] text-red-300 animate-pulse">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                Listening…
+                Recording… click mic to stop
+              </span>
+            )}
+            {transcribing && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-orange-300 animate-pulse">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+                Transcribing via Groq Whisper…
               </span>
             )}
           </div>
@@ -906,9 +1203,9 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={toggleVoiceInput}
-              disabled={streaming}
-              aria-label={listening ? "Stop voice input" : "Start voice input"}
-              className={`p-3 rounded-xl border transition-colors shrink-0 ${
+              disabled={streaming || transcribing}
+              aria-label={listening ? "Stop voice input" : transcribing ? "Transcribing voice input" : "Start voice input"}
+              className={`p-3 rounded-xl border transition-colors shrink-0 disabled:opacity-50 ${
                 listening
                   ? "bg-red-500/20 border-red-400/50 text-red-300 animate-pulse"
                   : "bg-surface border-white/10 text-zinc-300 hover:text-orange-300 hover:border-orange-400/40"
@@ -917,6 +1214,7 @@ export default function ChatPage() {
               {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
             <input
+              ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}

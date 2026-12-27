@@ -7,6 +7,7 @@ from app.models.commerce import (
     Order,
     OrderConfirmation,
     OrderItem,
+    OrderRating,
     OrderStatusHistory,
 )
 from app.models.group_order import GroupOrder, GroupOrderItem
@@ -33,6 +34,7 @@ __all__ = [
     "OrderETAHistory",
     "OrderIdempotencyKey",
     "OrderItem",
+    "OrderRating",
     "OrderStatusHistory",
     "Restaurant",
     "User",

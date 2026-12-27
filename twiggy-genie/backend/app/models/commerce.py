@@ -150,3 +150,28 @@ class OrderStatusHistory(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     order: Mapped["Order"] = relationship(back_populates="status_history")
+
+
+class OrderRating(Base):
+    __tablename__ = "order_ratings"
+    __table_args__ = (
+        CheckConstraint("delivery_person_rating >= 1 AND delivery_person_rating <= 5", name="ck_rating_delivery_range"),
+        CheckConstraint("restaurant_rating >= 1 AND restaurant_rating <= 5", name="ck_rating_restaurant_range"),
+        CheckConstraint("app_rating >= 1 AND app_rating <= 5", name="ck_rating_app_range"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("orders.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    delivery_person_rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    restaurant_rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    app_rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )

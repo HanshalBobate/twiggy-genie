@@ -15,7 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { HideWhenLoggedIn, HomeSecondaryCta } from "@/components/HomeAuthGates";
+import { HomeAuthNav } from "@/components/HomeAuthNav";
 import { McpArchitectureDiagram } from "@/components/McpArchitectureDiagram";
+import { McpInstallButton } from "@/components/McpInstallButton";
 
 const CUISINE_CARDS = [
   {
@@ -94,14 +97,7 @@ export default function LandingPage() {
             <a href="#mcp" className="hover:text-white transition-colors">MCP Platform</a>
           </nav>
 
-          <div className="hidden sm:flex items-center gap-2.5 text-sm">
-            <Link href="/login" className="px-4 py-2 rounded-lg text-zinc-200 hover:text-white hover:bg-white/5 transition-colors">
-              Log in
-            </Link>
-            <Link href="/signup" className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-night font-semibold transition-colors shadow-[0_6px_20px_-6px_rgba(255,178,36,0.6)]">
-              Get started
-            </Link>
-          </div>
+          <HomeAuthNav />
 
           <details className="sm:hidden group">
             <summary aria-label="Menu" className="list-none p-2.5 cursor-pointer rounded-lg hover:bg-white/5">
@@ -112,10 +108,7 @@ export default function LandingPage() {
               <a href="#cuisines" className="py-2.5 px-3 rounded-lg hover:bg-white/5 text-sm text-zinc-200">Cuisines</a>
               <a href="#how-it-works" className="py-2.5 px-3 rounded-lg hover:bg-white/5 text-sm text-zinc-200">How it works</a>
               <a href="#mcp" className="py-2.5 px-3 rounded-lg hover:bg-white/5 text-sm text-zinc-200">MCP Platform</a>
-              <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
-                <Link href="/login" className="py-3 text-center rounded-lg border border-white/15">Log in</Link>
-                <Link href="/signup" className="py-3 text-center rounded-lg bg-orange-500 text-night font-semibold">Get started</Link>
-              </div>
+              <HomeAuthNav mobile />
             </nav>
           </details>
         </div>
@@ -149,12 +142,7 @@ export default function LandingPage() {
                   Start ordering
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="/signup"
-                  className="inline-flex items-center justify-center px-7 py-3.5 rounded-xl border border-white/15 bg-white/[0.03] hover:bg-white/[0.07] font-medium transition-colors"
-                >
-                  Create account
-                </Link>
+                <HomeSecondaryCta loggedOutLabel="Create account" loggedInLabel="View orders" />
               </div>
 
               {/* Compact factual stats */}
@@ -309,19 +297,22 @@ export default function LandingPage() {
 
         {/* MCP Architecture Section */}
         <section id="mcp" className="mx-auto max-w-6xl px-4 sm:px-8 py-12 sm:py-16 border-t border-white/10 space-y-8">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-300 mb-2">
-              <Plug className="h-3.5 w-3.5" />
-              Model Context Protocol
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-300 mb-2">
+                <Plug className="h-3.5 w-3.5" />
+                Model Context Protocol
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-bold text-white">
+                One commerce backend. Eight MCP tools.
+              </h2>
+              <p className="text-zinc-400 mt-3 leading-relaxed">
+                Food ordering shouldn&apos;t be trapped inside one UI. Twiggy Genie exposes its
+                complete guardrail-enforced ordering engine over Streamable HTTP <code className="text-orange-300 bg-white/5 px-1.5 py-0.5 rounded text-xs">/mcp</code> with
+                typed schemas and native error signaling.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-bold text-white">
-              One commerce backend. Eight MCP tools.
-            </h2>
-            <p className="text-zinc-400 mt-3 leading-relaxed">
-              Food ordering shouldn&apos;t be trapped inside one UI. Twiggy Genie exposes its
-              complete guardrail-enforced ordering engine over Streamable HTTP <code className="text-orange-300 bg-white/5 px-1.5 py-0.5 rounded text-xs">/mcp</code> with
-              typed schemas and native error signaling.
-            </p>
+            <McpInstallButton />
           </div>
 
           <McpArchitectureDiagram />
@@ -358,12 +349,7 @@ export default function LandingPage() {
                   Open Genie Chat
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="/signup"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-white/15 hover:bg-white/5 font-medium transition-colors"
-                >
-                  Create free account
-                </Link>
+                <HomeSecondaryCta loggedOutLabel="Create free account" loggedInLabel="View my orders" />
               </div>
             </div>
           </div>
@@ -387,8 +373,10 @@ export default function LandingPage() {
             <Link href="/chat" className="hover:text-white">Chat</Link>
             <Link href="/orders" className="hover:text-white">Orders</Link>
             <Link href="/profile" className="hover:text-white">Profile</Link>
-            <Link href="/login" className="hover:text-white">Log in</Link>
-            <Link href="/signup" className="hover:text-white">Sign up</Link>
+            <HideWhenLoggedIn>
+              <Link href="/login" className="hover:text-white">Log in</Link>
+              <Link href="/signup" className="hover:text-white">Sign up</Link>
+            </HideWhenLoggedIn>
           </div>
         </div>
       </footer>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#ffb224" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#170f1f" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe3a8" />
+      <stop offset="55%" stop-color="#ffb224" />
+      <stop offset="100%" stop-color="#f09e0a" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#170f1f" />
+  <rect width="64" height="64" rx="16" fill="url(#bgGlow)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#ffbd45" stroke-opacity="0.28" stroke-width="2" />
+  <!-- Four-point magic spark -->
+  <path d="M32 10 L34.4 16.6 L41 19 L34.4 21.4 L32 28 L29.6 21.4 L23 19 L29.6 16.6 Z" fill="#ffe3a8" />
+  <!-- Cloche / Genie lamp dome -->
+  <path d="M14 45 A18 18 0 0 1 50 45 Z" fill="url(#gold)" opacity="0.92" />
+  <!-- Serving platter base -->
+  <path d="M10 47 H54" stroke="#ffe3a8" stroke-width="4" stroke-linecap="round" />
+  <circle cx="32" cy="30" r="3" fill="#ffe3a8" />
+</svg>

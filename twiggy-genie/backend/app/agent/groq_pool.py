@@ -314,6 +314,72 @@ class GroqKeyPool:
         assert last_exc is not None
         raise last_exc
 
+    async def create_audio_transcription(
+        self,
+        *,
+        file_tuple: tuple[str, bytes, str],
+        model: str = "whisper-large-v3-turbo",
+        language: str | None = None,
+        prompt: str | None = None,
+    ) -> tuple[Any, int, int]:
+        """Execute audio.transcriptions.create with automatic key failover.
+
+        Returns (response, used_slot_1_based, failover_count).
+        """
+        if not self._keys:
+            raise RuntimeError("GROQ_API_KEY or GROQ_API_KEYS is not configured.")
+
+        candidates = self._candidate_order()
+        total_keys = len(self._keys)
+        last_exc: BaseException | None = None
+        failovers = 0
+
+        for pos, (slot_idx, api_key) in enumerate(candidates):
+            has_more_candidates = pos + 1 < len(candidates)
+            client = self._get_client(api_key)
+            kwargs: dict[str, Any] = {
+                "file": file_tuple,
+                "model": model,
+                "response_format": "json",
+                "temperature": 0.0,
+            }
+            if language:
+                kwargs["language"] = language
+            if prompt:
+                kwargs["prompt"] = prompt
+
+            try:
+                resp = await client.audio.transcriptions.create(**kwargs)
+                self.mark_healthy(slot_idx, api_key)
+                return resp, slot_idx + 1, failovers
+            except Exception as exc:
+                if not _is_failover_error(exc):
+                    raise
+                last_exc = exc
+                cooldown = self._compute_cooldown_seconds(exc)
+                if cooldown > 0:
+                    self.mark_cooldown(api_key, cooldown)
+                err_name = type(exc).__name__
+                if has_more_candidates:
+                    failovers += 1
+                    logger.warning(
+                        "Groq Whisper slot %d/%d failed (%s); cooling down %.0fs and failing over",
+                        slot_idx + 1,
+                        total_keys,
+                        err_name,
+                        cooldown,
+                    )
+                else:
+                    logger.warning(
+                        "Groq Whisper slot %d/%d failed (%s); no remaining keys to try",
+                        slot_idx + 1,
+                        total_keys,
+                        err_name,
+                    )
+
+        assert last_exc is not None
+        raise last_exc
+
 
 _POOL_LOCK = threading.Lock()
 _GLOBAL_POOL: GroqKeyPool | None = None

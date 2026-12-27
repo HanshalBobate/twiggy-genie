@@ -17,6 +17,15 @@
   --color-zinc-600: #6d5a79;
 }
 
+html {
+  font-size: 112.5%; /* 18px on small mobile so 320px-375px stays overflow-free */
+}
+@media (min-width: 640px) {
+  html {
+    font-size: 125%; /* 20px (+25% overall scale for fonts, spacing, icons & cards) */
+  }
+}
+
 html, body { background: var(--color-night); color: var(--color-zinc-100); overflow-x: clip; }
 body { font-family: var(--font-body), system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; letter-spacing: -0.015em; }
@@ -100,4 +109,37 @@ button:disabled { cursor: not-allowed; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Smooth floating yellow/amber scrollbar matching the Genie theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 189, 69, 0.55) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 210, 122, 0.72), rgba(255, 178, 36, 0.85));
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background 180ms ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ffe3a8, #ffb224);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }

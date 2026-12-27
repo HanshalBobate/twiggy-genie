@@ -9,6 +9,7 @@ from typing import Any
 from groq import AsyncGroq, BadRequestError, RateLimitError
 from sqlalchemy.orm import Session
 
+from app.agent.fast_path import try_fast_path
 from app.agent.groq_pool import get_global_groq_pool
 from app.agent.prompts import build_system_prompt
 from app.agent.safety import (
@@ -20,6 +21,7 @@ from app.agent.safety import (
 from app.agent.schemas import ChatResponse, ToolTraceItem, UsageMetrics
 from app.agent.tool_executor import MCPClientError, MCPToolExecutor
 from app.config import settings
+from app.intelligence.preferences import build_preference_insights
 from app.intelligence.understanding import understand_message
 from app.models.chat import ChatMessage, ChatSession
 from app.models.user import User
@@ -243,6 +245,45 @@ def _check_place_order_authorization(
     return True, False, None
 
 
+def _compress_older_history(older_messages: list[ChatMessage], *, max_chars: int = 700) -> str:
+    """Deterministically compress older chat turns into a compact context note.
+
+    Avoids sending full verbatim transcripts on long chats (saving tokens while
+    preserving dishes, restaurants, prices, and user decisions).
+    """
+    if not older_messages:
+        return ""
+    bullets: list[str] = []
+    for msg in older_messages:
+        role_tag = "U" if msg.role == "user" else "G"
+        text = " ".join((msg.content or "").split())
+        if not text:
+            continue
+        limit = 110 if msg.role == "user" else 140
+        snippet = text if len(text) <= limit else f"{text[:limit - 1].rstrip()}…"
+        bullets.append(f"{role_tag}: {snippet}")
+
+    if not bullets:
+        return ""
+
+    # Keep the most informative tail if the compressed bullets exceed max_chars
+    selected: list[str] = []
+    total_len = 0
+    for line in reversed(bullets):
+        if total_len + len(line) + 1 > max_chars and selected:
+            break
+        selected.append(line)
+        total_len += len(line) + 1
+    selected.reverse()
+    dropped = len(bullets) - len(selected)
+    header = (
+        f"Compressed earlier conversation ({dropped} older turns omitted, {len(selected)} summarized):"
+        if dropped > 0
+        else f"Compressed earlier conversation ({len(selected)} turns):"
+    )
+    return header + "\n" + "\n".join(f"- {b}" for b in selected)
+
+
 class GenieOrchestrator:
     def __init__(self, groq_client: AsyncGroq | None = None) -> None:
         self.groq_client = groq_client
@@ -345,15 +386,23 @@ class GenieOrchestrator:
 
             user_obj = db.get(User, session.user_id)
             profile_context: dict[str, Any] = {}
-            if user_obj and user_obj.profile:
-                p = user_obj.profile
-                profile_context = {
-                    "diet": p.diet,
-                    "allergens": p.allergens or [],
-                    "city": p.city,
-                    "budget_inr": round(p.budget_paise / 100, 2) if p.budget_paise is not None else None,
-                    "address": getattr(p, "address", None),
-                }
+            past_order_memory: dict[str, Any] | None = None
+            if user_obj:
+                if user_obj.profile:
+                    p = user_obj.profile
+                    profile_context = {
+                        "diet": p.diet,
+                        "allergens": p.allergens or [],
+                        "city": p.city,
+                        "budget_inr": round(p.budget_paise / 100, 2) if p.budget_paise is not None else None,
+                        "address": getattr(p, "address", None),
+                    }
+                try:
+                    insights = build_preference_insights(db, user_obj)
+                    if insights.get("evidence_order_count", 0) > 0:
+                        past_order_memory = insights
+                except Exception:
+                    past_order_memory = None
             # Refresh current cart state via MCP view_cart (only when advertised) so prompt & target-qty reconciliation are exact
             cart_items_snapshot: list[dict[str, Any]] = []
             if any(t.get("function", {}).get("name") == "view_cart" for t in tools):
@@ -365,13 +414,24 @@ class GenieOrchestrator:
                 except Exception:
                     cart_items_snapshot = []
 
+            all_msgs = list(session.messages)
+            recent_window = 6
+            older_msgs = all_msgs[:-recent_window] if len(all_msgs) > recent_window else []
+            recent_msgs = all_msgs[-recent_window:]
+            compressed_summary = _compress_older_history(older_msgs)
             history_msgs = [
                 {"role": m.role, "content": m.content}
-                for m in session.messages[-8:]
+                for m in recent_msgs
             ]
             tracer.record(
                 "context_loaded",
-                metadata={"history_count": len(history_msgs), "constraints": constraints},
+                metadata={
+                    "history_total": len(all_msgs),
+                    "history_recent_count": len(history_msgs),
+                    "history_compressed_count": len(older_msgs),
+                    "compressed_chars": len(compressed_summary),
+                    "constraints": constraints,
+                },
             )
             messages: list[dict[str, Any]] = [
                 {
@@ -381,14 +441,81 @@ class GenieOrchestrator:
                         session.pending_confirmation_id,
                         profile_context=profile_context,
                         cart_items=cart_items_snapshot,
+                        past_order_memory=past_order_memory,
                     ),
                 },
+                *(
+                    [{"role": "system", "content": compressed_summary}]
+                    if compressed_summary
+                    else []
+                ),
                 *history_msgs,
             ]
 
             try:
                 groq_pool = self._get_groq_pool() if self.groq_client is None else None
                 groq = self.groq_client
+
+                # Zero-token Fast-Path local router + SQLite RAG (runtime only; skips when mock groq_client is injected)
+                if groq_pool is not None:
+                    fp = await try_fast_path(
+                        db=db,
+                        executor=executor,
+                        user_message=user_message,
+                        profile_context=profile_context,
+                        constraints=constraints,
+                        pending_confirmation_id=session.pending_confirmation_id,
+                        past_order_memory=past_order_memory,
+                    )
+                    if fp is not None:
+                        tracer.record(
+                            "fast_path_handled",
+                            status="ok",
+                            metadata={"route": fp.route_name, "tool_calls": len(fp.tool_events)},
+                        )
+                        for ev in fp.tool_events:
+                            tool_call_count += 1
+                            if ev["status"] == "Error":
+                                tool_failure_count += 1
+                            yield ("tool_call_start", {"tool": ev["tool"], "summary": ev["summary"]})
+                            yield (
+                                "tool_call_result",
+                                {"tool": ev["tool"], "status": ev["status"], "result": ev["result"]},
+                            )
+                            traces.append(
+                                ToolTraceItem(
+                                    tool=ev["tool"],
+                                    status=ev["status"],
+                                    summary=ev["summary"],
+                                    arguments=ev.get("arguments") or {},
+                                    result=ev["result"],
+                                )
+                            )
+                        if fp.cart_updated:
+                            yield ("cart_updated", {})
+                        if fp.preview:
+                            confirmation_required = True
+                            if fp.new_confirmation_id:
+                                session.pending_confirmation_id = fp.new_confirmation_id
+                            yield ("confirmation_required", {"preview": fp.preview})
+                        if fp.clear_confirmation:
+                            session.pending_confirmation_id = None
+                        if fp.order_placed:
+                            yield ("order_placed", {"order": fp.order_placed})
+                        ttft_ms = int((time.perf_counter() - start_time) * 1000)
+                        yield ("text_delta", {"delta": fp.reply})
+                        db.add(ChatMessage(session_id=session.id, role="assistant", content=fp.reply))
+                        db.commit()
+                        resp = ChatResponse(
+                            session_id=session.id,
+                            reply=fp.reply,
+                            constraints=constraints,
+                            tool_traces=traces,
+                            confirmation_required=confirmation_required,
+                        )
+                        yield ("message_complete", resp.model_dump())
+                        return
+
                 target_qty = parse_target_quantity(user_message)
                 search_calls_this_turn = 0
                 search_cap_recorded = False
@@ -742,25 +869,87 @@ class GenieOrchestrator:
                             }
                         )
             except BadRequestError as exc:
-                turn_status = "error"
                 is_tool_json = "tool_use_failed" in str(exc)
                 logger.warning("Groq BadRequestError during turn (tool_use_failed=%s)", is_tool_json)
-                err_msg = (
-                    "The AI model returned a malformed tool call that could not be safely executed. "
-                    "Your cart and order history were not modified. Please rephrase or try again."
-                    if is_tool_json
-                    else "I encountered a request formatting error with the AI service. Your cart was not modified. Please try again."
-                )
-                tracer.record(
-                    "final_response_completed",
-                    status="error",
-                    metadata={"reason": "tool_use_failed" if is_tool_json else "bad_request"},
-                )
-                reply_parts.append(err_msg)
-                if ttft_ms is None:
-                    ttft_ms = int((time.perf_counter() - start_time) * 1000)
-                yield ("error", {"detail": err_msg})
-                yield ("text_delta", {"delta": err_msg})
+
+                # Safe recovery path: never execute a malformed tool call. Instead, reply using
+                # already-verified catalog results or a single tool-free completion.
+                recovered_text: str | None = None
+                if is_tool_json and last_open_search_result is not None:
+                    top_rests = [
+                        r for r in (last_open_search_result.get("restaurants") or [])
+                        if r.get("is_open", True)
+                    ][:4]
+                    if top_rests:
+                        lines = ["Here are the matching open options I found from our catalog:"]
+                        for r in top_rests:
+                            lines.append(
+                                f"- **{r.get('name')}** ({r.get('cuisine')}, "
+                                f"~{r.get('estimated_delivery_minutes')} min ETA, rating {r.get('rating')})"
+                            )
+                        lines.append("\nTell me which restaurant or dish you'd like to explore.")
+                        recovered_text = "\n".join(lines)
+
+                if is_tool_json and recovered_text is None:
+                    try:
+                        safe_msgs = [
+                            *messages,
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Do NOT call any tools in this reply. Answer the user concisely "
+                                    "using only verified facts already in this conversation, or ask "
+                                    "one clear clarifying question if needed. Never invent restaurants or prices."
+                                ),
+                            },
+                        ]
+                        fallback_kwargs: dict[str, Any] = {
+                            "model": settings.groq_model,
+                            "messages": safe_msgs,
+                            "max_tokens": settings.groq_max_completion_tokens,
+                            "temperature": 0.0,
+                        }
+                        if groq_pool is not None:
+                            fb_resp, _, _ = await groq_pool.create_chat_completion(
+                                max_retries=1, **fallback_kwargs
+                            )
+                        else:
+                            assert groq is not None
+                            fb_resp = await _call_groq_with_retry(groq, max_retries=1, **fallback_kwargs)
+                        fb_content = (fb_resp.choices[0].message.content or "").strip()
+                        if fb_content:
+                            recovered_text = fb_content
+                    except Exception:
+                        recovered_text = None
+
+                if recovered_text:
+                    tracer.record(
+                        "tool_use_failed_recovered",
+                        status="ok",
+                        metadata={"used_cached_search": last_open_search_result is not None},
+                    )
+                    reply_parts.append(recovered_text)
+                    if ttft_ms is None:
+                        ttft_ms = int((time.perf_counter() - start_time) * 1000)
+                    yield ("text_delta", {"delta": recovered_text})
+                else:
+                    turn_status = "error"
+                    err_msg = (
+                        "The AI model returned a malformed tool call that could not be safely executed. "
+                        "Your cart and order history were not modified. Please rephrase or try again."
+                        if is_tool_json
+                        else "I encountered a request formatting error with the AI service. Your cart was not modified. Please try again."
+                    )
+                    tracer.record(
+                        "final_response_completed",
+                        status="error",
+                        metadata={"reason": "tool_use_failed" if is_tool_json else "bad_request"},
+                    )
+                    reply_parts.append(err_msg)
+                    if ttft_ms is None:
+                        ttft_ms = int((time.perf_counter() - start_time) * 1000)
+                    yield ("error", {"detail": err_msg})
+                    yield ("text_delta", {"delta": err_msg})
             except RateLimitError:
                 turn_status = "error"
                 logger.warning("Groq 429 rate limit exhausted during turn")

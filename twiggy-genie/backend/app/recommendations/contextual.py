@@ -204,14 +204,20 @@ def build_contextual_suggestions(
     if effective_city:
         rest_stmt = rest_stmt.where(Restaurant.city.ilike(effective_city.strip()))
     rests = db.scalars(rest_stmt).all()
-    if not rests:
+    city_matched = bool(rests) if effective_city else True
+    # Only fall back to all cities when user has no city configured
+    if not rests and not effective_city:
         rests = db.scalars(select(Restaurant)).all()
 
     open_rests = {r.id: r for r in rests if r.is_open and is_within_open_hours(r.open_hours)}
     if not open_rests:
         open_rests = {r.id: r for r in rests}
 
-    dishes = db.scalars(select(Dish).where(Dish.restaurant_id.in_(list(open_rests.keys())))).all()
+    dishes = (
+        db.scalars(select(Dish).where(Dish.restaurant_id.in_(list(open_rests.keys())))).all()
+        if open_rests
+        else []
+    )
 
     scored: list[tuple[float, Dish, Restaurant, str]] = []
     for dish in dishes:
@@ -262,7 +268,7 @@ def build_contextual_suggestions(
                 "spice_level": dish.spice_level,
                 "prep_minutes": dish.prep_minutes,
                 "reason": reason,
-                "prompt": f"Order {dish.name} from {rest.name}",
+                "prompt": f"Order {dish.name} from {rest.name} in {rest.city}",
             }
         )
         if len(suggestions) >= limit:
@@ -272,6 +278,7 @@ def build_contextual_suggestions(
     return {
         "local_time_ist": now_ist.strftime("%H:%M IST"),
         "city": effective_city,
+        "city_matched": city_matched,
         "meal_slot": meal["slot"],
         "meal_label": meal["label"],
         "meal_reason": meal["reason"],

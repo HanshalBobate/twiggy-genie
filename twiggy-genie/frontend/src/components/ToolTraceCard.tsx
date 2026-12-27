@@ -28,9 +28,24 @@ const TOOL_ICONS: Record<string, typeof Wrench> = {
   cancel_order: XCircle,
 };
 
+const FUN_RUNNING_COPY: Record<string, string> = {
+  search_restaurants: "Genie is sniffing out the best kitchens nearby…",
+  get_menu: "Genie is tasting the menu before you…",
+  add_to_cart: "Tucking that dish safely into your cart…",
+  view_cart: "Peeking inside your feast bag…",
+  preview_order: "Counting rupees & double-checking guardrails…",
+  place_order: "Waving the magic wand at the kitchen…",
+  track_order: "Asking the genie lamp where your food is…",
+  cancel_order: "Calling the kitchen to hold the pan…",
+};
+
 export function ToolTraceCard({ trace }: { trace: ToolTrace }) {
   const [expanded, setExpanded] = useState(false);
   const ToolIcon = TOOL_ICONS[trace.tool] || Wrench;
+  const displaySummary =
+    trace.status === "Running"
+      ? FUN_RUNNING_COPY[trace.tool] || trace.summary
+      : trace.summary;
 
   const badgeStyles =
     trace.status === "Error"
@@ -78,7 +93,7 @@ export function ToolTraceCard({ trace }: { trace: ToolTrace }) {
           >
             {trace.tool.replace(/_/g, " ")}
           </span>
-          <span className="text-zinc-400 truncate">{trace.summary}</span>
+          <span className="text-zinc-400 truncate">{displaySummary}</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span
